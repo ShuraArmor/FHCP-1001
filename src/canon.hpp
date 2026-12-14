@@ -63,18 +63,24 @@ struct Labels {
         for(int d:{0,1}){
             auto a=anchors(d);
             if(a.size()>12)return false;
-            auto c=colors(a[0],d);if(*max_element(c.begin(),c.end())!=m)return false;
-            vector<int> ix(m),p(m),lo(m/6,m+1);iota(p.begin(),p.end(),0);
-            for(int i=0;i<m;i++)lo[i/6]=min(lo[i/6],c[i]);
-            sort(p.begin(),p.end(),[&](int x,int y){return make_pair(lo[x/6],c[x])<make_pair(lo[y/6],c[y]);});
-            for(int i=0;i<m;i++)ix[p[i]]=i;
-            vector<int> serial;
-            for(int i:p){
-                auto [x,y]=r.adj[d][i];x=x<0?m:ix[x];y=y<0?m:ix[y];
-                serial.push_back(min(x,y));serial.push_back(max(x,y));
+            // Equal colors need not imply an automorphism. Compare every
+            // discrete rooting, including both orientations of the routes.
+            for(int root:a){
+                auto c=colors(root,d);
+                if(*max_element(c.begin(),c.end())!=m)continue;
+                vector<int> ix(m),p(m),lo(m/6,m+1);iota(p.begin(),p.end(),0);
+                for(int i=0;i<m;i++)lo[i/6]=min(lo[i/6],c[i]);
+                sort(p.begin(),p.end(),[&](int x,int y){return make_pair(lo[x/6],c[x])<make_pair(lo[y/6],c[y]);});
+                for(int i=0;i<m;i++)ix[p[i]]=i;
+                vector<int> serial;
+                for(int i:p){
+                    auto [x,y]=r.adj[d][i];x=x<0?m:ix[x];y=y<0?m:ix[y];
+                    serial.push_back(min(x,y));serial.push_back(max(x,y));
+                }
+                if(best.empty()||serial<best){best=serial;order=p;reverse=d;}
             }
-            if(best.empty()||serial<best){best=serial;order=p;reverse=d;}
         }
+        if(best.empty())return false;
         out.init(m/6);
         for(int i=0;i<2*m;i++)if(best[i]!=m&&!out.link(i/2,best[i]))return false;
         return true;

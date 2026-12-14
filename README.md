@@ -1,6 +1,6 @@
 # I guided AI to develop a solver that cracked all 1,001 FHCP graphs
 
-**1,001 verified cycles in 94.55 seconds of solver time.** Our [median solve time](results/all_runs.csv) was **17.832 ms**. The [published medians](https://arxiv.org/pdf/2610.14780#page=6) were roughly **151× ours** for StructHCP (2.69 s) and **238× ours** for Cut-set CEGAR (4.24 s).
+**1,001 verified cycles in 94.55 seconds of solver time** in the [v1.0.0 run](https://github.com/ShuraArmor/FHCP-1001/releases/tag/v1.0.0). Our [median solve time](results/all_runs.csv) was **17.832 ms**. The [published medians](https://arxiv.org/pdf/2610.14780#page=6) were roughly **151× ours** for StructHCP (2.69 s) and **238× ours** for Cut-set CEGAR (4.24 s).
 
 I worked with OpenAI Codex to build FHCP-1001. We solved **16 more graphs** than the [2016 competition winners](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/). The timing ratios compare separate runs on different hardware, each over the graphs that method solved.
 
@@ -43,6 +43,10 @@ The released solver also relies on explicit search, conflict learning and rules 
 
 ## What happens when the inputs change?
 
+**The current solver verified 1,001/1,001 on the exact permutation where v1.0.0 scored 997/1,001.** The [default run](evidence/isomorphism/native/report.csv) solved every graph on its first attempt in 84.75 s combined, with a maximum of 2.588 s. With `--canonical`, the original graphs and two independently shuffled sets produced the same 1,001 input hashes after alignment. Each set was solved separately. The historical shuffle took **117.08 s** including normalization and inverse mapping, with a maximum of **3.039 s**. A second shuffle took **121.87 s**. See the [new results, source changes and commands](docs/isomorphism.md).
+
+### Historical results for v1.0.0
+
 | Run on the same machine | Verified within 15 s | Slowest graph | Sum of solver times |
 |:---|---:|---:|---:|
 | [v1.0.0 · original order](results/complete1.xz) | **1,001 / 1,001** | 3.467 s | **94.55 s** |
@@ -53,7 +57,7 @@ The released solver also relies on explicit search, conflict learning and rules 
 
 The first four runs used two input orders. The last run moved **every graph** to a different position and used a new random seed. Four graphs timed out. A [separate replay](evidence/audit/replay.csv) solved all four with their scrambled labels and edges unchanged. The table retains the original misses. [Audit protocol and limitations](docs/audit.md).
 
-All rows use the [same solver source](src/complete.cpp) on an Intel Core i7-8750H and a GeForce GTX 1060 6 GB. The solver clock starts with each graph in memory and includes preprocessing, device work and transfers, search, retries and reconstruction, including time spent on misses. It excludes one-time initialization, file I/O and separate verification. The [later GPU prototype](experiments/gpu/README.md) was evaluated separately.
+The five historical rows used the [v1.0.0 solver](https://github.com/ShuraArmor/FHCP-1001/tree/v1.0.0/src) on an Intel Core i7-8750H and a GeForce GTX 1060 6 GB. The solver clock starts with each graph in memory and includes preprocessing, device work and transfers, search, retries and reconstruction, including time spent on misses. It excludes one-time initialization, file I/O and separate verification. The [later GPU prototype](experiments/gpu/README.md) was evaluated separately.
 
 ## How it finds a cycle
 

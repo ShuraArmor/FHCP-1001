@@ -9,7 +9,8 @@
 struct Engine{
  Metrics stats;
  Device&dev;
- explicit Engine(Device& d):dev(d){}
+ int attempt;
+ explicit Engine(Device& d,int attempt=0):dev(d),attempt(attempt){}
  Clock::time_point start;
  int width=0,depth=0,passes=0,steps=0,visits=0,calls=0;
  string branch;
@@ -44,8 +45,11 @@ struct Engine{
                     return path;
                 }
             }
-            auto limit=min(start+chrono::milliseconds(LIMIT_MS-50),Clock::now()+chrono::milliseconds(1350));
-            if(auto p=route.solve(limit,19,work,scale);!p.empty()){
+            // A relabeling can produce the exact same reduced problem. Keep its
+            // learned constraints until the attempt deadline instead of dropping
+            // them on a second, shorter timer. Diversify any subsequent attempt.
+            auto limit=start+chrono::milliseconds(LIMIT_MS-50);
+            if(auto p=route.solve(limit,19+attempt,work,scale);!p.empty()){
                 branch="transit";stats.lessons+=work;
                 return p;
             }
@@ -62,6 +66,15 @@ struct Engine{
                auto path=net.solveDistrict(end);
                for(auto& b:net.blocks)stats.lessons+=b.conf;
                if(!path.empty()){branch="district";return path;}
+               // If local districts do not separate, use the whole switch
+               // network first. Keep time for the generic cubic fallback.
+               if(Clock::now()<end){
+                   int conflicts=0;
+                   auto stop=min(end,Clock::now()+chrono::milliseconds(1250));
+                   path=net.solveConnected(stop,123+27*attempt,conflicts);
+                   stats.lessons+=conflicts;
+                   if(!path.empty()){branch="squares";return path;}
+               }
             }
             return unpaired(x,start,stats);
          }

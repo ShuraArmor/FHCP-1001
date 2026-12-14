@@ -21,6 +21,8 @@ Each raw complete log line has eight fields followed by the zero-based tour. The
 
 ## Build and run
 
+For the current solver, see the [canonical input mode and regression tests](isomorphism.md#reproduce). The commands below use raw inputs by default. To reproduce the original implementation, check out [v1.0.0](https://github.com/ShuraArmor/FHCP-1001/tree/v1.0.0) in a separate directory.
+
 The recorded builds used Windows, MinGW-w64 g++ 13.2 with OpenMP and NVIDIA CUDA 11.8 with NVRTC, targeting compute_61 on a GTX 1060 6 GB. Current toolkits or architectures may require adapting the target. Ensure nvcc, g++ and the CUDA runtime libraries are available. Run the following commands from PowerShell. Each target writes to a new directory under out. Use --out with a fresh path to repeat.
 
 ~~~powershell

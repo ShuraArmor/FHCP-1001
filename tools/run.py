@@ -1,4 +1,4 @@
-"""Run frozen binaries in their source working directories. Save new logs separately."""
+"""Run compiled solvers in fresh working directories. Save new logs separately."""
 from pathlib import Path
 import argparse, csv, os, re, shutil, struct, subprocess, sys
 root = Path(__file__).resolve().parents[1]
@@ -6,7 +6,10 @@ ap=argparse.ArgumentParser()
 ap.add_argument('graphs',type=Path)
 ap.add_argument('target',choices=['original','permuted','gpu'])
 ap.add_argument('--out',type=Path,default=root/'out')
+ap.add_argument('--canonical',action='store_true',help='Normalize full-set inputs with igraph 1.0.0')
 opt=ap.parse_args()
+if opt.canonical and opt.target=='gpu':
+    ap.error('--canonical applies to original and permuted full-set runs')
 if not __debug__:raise SystemExit('Enable assertions')
 graphs=opt.graphs.resolve()
 dst=opt.out.resolve()/opt.target
@@ -62,5 +65,11 @@ else:
     if opt.target=='permuted':
         file='perm.bin'
         run([sys.executable,tools/'shuffle_inputs.py','graphs.bin',file])
-    run([dst/'complete.exe',file],k+'.txt')
+    if opt.canonical:
+        from canonical import normalize, restore
+        maps=normalize(dst/file,dst/'canonical.bin')
+        run([dst/'complete.exe','canonical.bin'],'canonical_tours.txt')
+        restore(maps,dst/'canonical_tours.txt',dst/(k+'.txt'),dst/'canonical.csv')
+    else:
+        run([dst/'complete.exe',file],k+'.txt')
     run([sys.executable,tools/'audit_runs.py',graphs,'15000','report',k])

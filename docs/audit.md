@@ -14,6 +14,8 @@ The [v1.0.0 solver](https://github.com/ShuraArmor/FHCP-1001/tree/66a4910ece89091
 
 ## Repeat the input test
 
+The reports on this page describe v1.0.0. Use [the original tag](https://github.com/ShuraArmor/FHCP-1001/tree/v1.0.0) for the old solver, or see [the revised solver and permutation tests](isomorphism.md) for current results.
+
 Use the [Windows build environment](reproduction.md#build-and-run) and the original graph files. Only the files in `src/` and the standalone script below are needed from this repository. Set `$G` to the input directory. Use a new output directory each time.
 
 ~~~powershell

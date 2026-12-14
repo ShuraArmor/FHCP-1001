@@ -12,7 +12,7 @@ int main(int argc,char**argv){
     V path;string branch;int attempts=0,imports=0,work=0;
     mt19937 rng(20261213);
     while(attempts<3&&elapsed()<10500&&path.empty()){
-       Engine runner{dev};
+       Engine runner{dev,attempts};
        if(!attempts)path=runner.run(g);
        else{
           G h=g;V label(g.n),inv(g.n);iota(label.begin(),label.end(),0);

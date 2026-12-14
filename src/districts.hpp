@@ -200,5 +200,59 @@ struct Districts:SwitchNet{
     }
     return {};
  }
-};
 
+    V solveConnected(T::time_point stop,int seed,int& conflicts){
+        if(!valid)return {};
+        Waves y(wires.size(),seed,2);
+        // Exactly one omitted wire at a cubic vertex. On a square with a
+        // forced port A, exactly one of {B absent, C present, D absent}.
+        for(int v:nodes){
+            V one;
+            for(int e:adj[v]){
+                auto& w=wires[e];
+                int u=region[w.x]==v?w.x:w.y;
+                if(slot[u]!=0)one.push_back(2*e+(slot[u]!=2));
+            }
+            if(one.size()!=3)return {};
+            y.add(one);
+            for(int j=0;j<3;j++)for(int k=0;k<j;k++)y.add({one[j]^1,one[k]^1});
+        }
+        for(int e:locked)y.setlit(2*e,-1);
+        V label(f.n,-1),q;
+        while(T::now()<stop){
+            V val=y.run(stop,nullptr,100000);
+            conflicts=y.conflicts;
+            if(val.empty())return {};
+            y.undo(0);
+            fill(label.begin(),label.end(),-1);
+            for(int u:nodes)if(label[u]<0){
+                q={u};label[u]=u;
+                for(int j=0;j<int(q.size());j++){
+                    int v=q[j];
+                    for(int e:adj[v])if(!val[e]){
+                        int a=nextto(v,e);
+                        if(label[a]<0)label[a]=u,q.push_back(a);
+                    }
+                }
+                // The contracted graph is connected. Expand each square and
+                // flip its pairing when doing so joins two different loops.
+                if(q.size()==nodes.size())return expand(val);
+                if(q.size()*2>nodes.size())continue;
+                // A proper component must select a crossing wire. Restrict
+                // this clause only by permanent assignments after undo(0).
+                V cut;bool satisfied=false;
+                for(int v:q)for(int e:adj[v]){
+                    int a=nextto(v,e);
+                    if(label[a]==u)continue;
+                    if(y.yes(e*2))satisfied=true;
+                    else if(!y.no(e*2))cut.push_back(e*2);
+                }
+                if(satisfied)continue;
+                if(cut.empty())return {};
+                int id=y.add(cut);
+                if(cut.size()==1)y.setlit(cut[0],id);
+            }
+        }
+        return {};
+    }
+};

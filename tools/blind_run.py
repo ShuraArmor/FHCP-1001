@@ -88,6 +88,8 @@ def main():
     parser.add_argument('--out', type=Path, default=ROOT/'out'/'blind')
     parser.add_argument('--misses-from', type=Path,
                         help='Replay only misses from a full report made with the same seed')
+    parser.add_argument('--canonical', action='store_true',
+                        help='Canonicalize the graph stream with igraph 1.0.0 before solving')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
     order = list(range(1, 1002))
@@ -120,13 +122,21 @@ def main():
                         '-o', 'complete.exe'], cwd=build, check=True)
         for name in ('complete.exe', 'link.cuh', 'region.cuh', 'retain.cuh'):
             shutil.copyfile(build/name, run/name)
-        digest = prepare(args.graphs, order, args.seed, run/'graphs.bin')
+        source = Path(temp)/'scrambled.bin' if args.canonical else run/'graphs.bin'
+        digest = prepare(args.graphs, order, args.seed, source)
         print('Input SHA-256', digest, flush=True)
         env = dict(os.environ, OMP_WAIT_POLICY='PASSIVE')
-        with log.open('xb') as out:
+        raw = log
+        if args.canonical:
+            from canonical import normalize, restore
+            maps = normalize(source, run/'graphs.bin')
+            raw = args.out/'canonical_tours.txt'
+        with raw.open('xb') as out:
             start = time.perf_counter()
             subprocess.run([run/'complete.exe'], cwd=run, stdout=out, env=env, check=True)
             elapsed = time.perf_counter() - start
+    if args.canonical:
+        restore(maps, raw, log, args.out/'canonical.csv')
     summary = f'seed={args.seed}\ninput_sha256={digest}\nsolver_process_seconds={elapsed:.6f}\n'
     print(summary, flush=True)
     (args.out/'run.txt').write_text(summary, encoding='ascii')

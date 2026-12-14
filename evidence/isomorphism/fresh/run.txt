@@ -1,0 +1,3 @@
+seed=20261214
+input_sha256=8fe4f06699a5d7203b1b30e4cab2f76412ad390ed6a7bb604305905ae0c05448
+solver_process_seconds=98.591997
