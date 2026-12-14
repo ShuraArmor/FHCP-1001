@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from time import perf_counter
+from unittest.mock import patch
 
 from fhcp import Graph, Solver, boundary
 from fhcp.graph import Field, decompose
@@ -72,6 +73,26 @@ class GraphTests(unittest.TestCase):
         )
         self.assertIsNone(search(Field(p), perf_counter() + 10))
         self.assertIsNone(engine.solve(p))
+
+    def test_sat_fallback_keeps_time_for_second_backend(self):
+        g = Graph(5, itertools.combinations(range(5), 2))
+        engine = Solver("cpu")
+        until = perf_counter() + 8
+
+        def stalled_first(f, deadline, backend):
+            if backend == "m22":
+                self.assertLess(deadline, until)
+                return None
+            self.assertEqual(deadline, until)
+            return search(f, deadline, backend)
+
+        with (
+            patch.object(engine, "tree", return_value=None),
+            patch("fhcp.solver.search", side_effect=stalled_first) as attempts,
+        ):
+            chosen = engine.piece(Field(g), until)
+        self.assertEqual([call.args[2] for call in attempts.call_args_list], ["m22", "cadical195"])
+        self.assertTrue(g.verify(g.tour(chosen)))
 
     def test_singleton_path_and_cuts(self):
         g = prism()

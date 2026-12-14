@@ -1,13 +1,19 @@
 # I guided AI to develop a solver that cracked all 1,001 FHCP graphs
 
-**Python and C++ both solved all 1,001 FHCP graphs. The original C++ solver was faster on 999 of them.** We checked every cycle against its input graph.
+**Python and C++ both solved all 1,001 FHCP graphs. The original C++ solver was faster on 997 of them.** We checked every cycle against its input graph.
 
 | Implementation | Verified | Median per graph | Slowest graph | Solved within 10 s |
 |:---|---:|---:|---:|---:|
-| [Python + Numba CUDA · current](results/python.csv) | 1,001 / 1,001 | 332.553 ms | 27.169 s | 973 |
+| [Python + Numba CUDA · automatic periods](results/auto-periods.csv) | 1,001 / 1,001 | 167.272 ms | 41.740 s | 985 |
 | [C++ + CUDA · v1.0.0](results/all_runs.csv) | 1,001 / 1,001 | **17.832 ms** | **3.467 s** | **1,001** |
 
-The Python median was **18.65×** the C++ median. Both runs used the original graph labels and edge order. Five Python processes shared a GTX 1060 with a 90-second soft limit per graph. C++ processed one graph at a time. The measured gap reflects differences in search and scheduling as well as language.
+The Python median was **9.38×** the C++ median. Both runs used the original graph labels and edge order. Five Python processes shared a GTX 1060 with a 90-second soft limit per graph. C++ processed one graph at a time. The measured gap reflects differences in search and scheduling as well as language.
+
+## Where did 10 and 14 come from?
+
+The early solver used two fixed numbers. The [Python solver](fhcp/periods.py) now derives them from the graph. It looks for two ways to move between regions. In one, all loops have the same length. In the other, all starting states must return together. The solver tests lengths up to 16 on CPU or CUDA.
+
+On [18 graphs](results/auto-periods.csv), including 8 of the 17 hard cases, it found **10 and 14** and used them to build a tour. [CPU and CUDA agreed](docs/reproduction.md#checking-the-18-periodic-cases) on all 18 pairs, including after shuffling and canonicalizing the GPU inputs. The other 9 hard cases used `transit`. On [small graphs we constructed](tests/test_periods.py), the same code found **(3, 3), (3, 9), (4, 12) and (5, 15)**. We checked each pair by trying every orientation.
 
 ## Run the Python solver
 
@@ -21,7 +27,7 @@ python -m fhcp /path/to/FHCP --device cuda --out run.jsonl
 python tools/verify_python.py /path/to/FHCP run.jsonl
 ~~~
 
-For CPU only, install `requirements.txt` and use `--device cpu`. On a fresh install, the Python solver also passed all [17 hard cases](results/python-scrambled17.csv) after shuffling and canonicalization.
+For CPU only, install `requirements.txt` and use `--device cpu`. On a fresh install, the earlier fixed-period Python solver also passed all [17 hard cases](results/python-scrambled17.csv) after shuffling and canonicalization.
 
 [Setup and timing details](docs/reproduction.md) · [How the solver chooses a method](fhcp/solver.py) · [Verify saved cycles](#verify-without-a-gpu) · [中文说明](docs/zh.md)
 
@@ -90,7 +96,7 @@ The five historical rows used the [v1.0.0 solver](https://github.com/ShuraArmor/
 
 The solver looks for regions that can be traversed in several ways. Each local choice determines which connections remain available to neighboring regions. When a candidate closes into disconnected loops, the search can rule out a whole family of choices that would keep them apart. The [switch checker](evidence/priority/verify_certificate.py) replays the ten merges on graph 960.
 
-The [hybrid algorithm](docs/method.md) chooses routines from the graph structure. It uses explicit search, conflict learning and GPU dynamic programming. We tuned it on this benchmark, including the choice of periods 10 and 14. The [solver input](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/field.hpp) consists of vertex and edge counts and edge endpoints. The archived tours are used by the checker. The [source-only test](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/tools/blind_run.py) runs a fresh build in a directory containing only the executable, three CUDA source files and the generated graph stream.
+The archived [C++ algorithm](docs/method.md) chooses routines from the graph structure. It uses explicit search, conflict learning and GPU dynamic programming. We tuned it on this benchmark, including the choice of periods 10 and 14. The [solver input](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/field.hpp) consists of vertex and edge counts and edge endpoints. The archived tours are used by the checker. The [source-only test](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/tools/blind_run.py) runs a fresh build in a directory containing only the executable, three CUDA source files and the generated graph stream.
 
 ## Verify without a GPU
 
@@ -99,7 +105,7 @@ Obtain the original graph1.hcp through graph1001.hcp files from the [Flinders Ha
 To check the current Python results, run
 
 ~~~sh
-python tools/verify_python.py /path/to/FHCP results/python.jsonl.xz
+python tools/verify_python.py /path/to/FHCP results/auto-periods.jsonl.xz
 ~~~
 
 To check the original C++ runs and historical experiments, run

@@ -83,6 +83,8 @@ def main():
                 status="solved" if path else "unknown",
                 cycle=[v + 1 for v in path] if path else None,
             )
+            if engine.periods:
+                record["periods"] = engine.periods
             if args.canonical:
                 record["canonical"] = True
             print(json.dumps(record, separators=(",", ":")), file=out, flush=True)

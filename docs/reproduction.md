@@ -17,7 +17,7 @@ For CPU use `requirements.txt` and `--device cpu`. The CUDA configuration was te
 ~~~powershell
 python -m fhcp D:\FHCP --device cuda --seconds 90 --out run.jsonl
 python tools/verify_python.py D:\FHCP run.jsonl
-python tools/verify_python.py D:\FHCP results/python.jsonl.xz
+python tools/verify_python.py D:\FHCP results/auto-periods.jsonl.xz --csv verified.csv
 python -m unittest discover -s tests
 ~~~
 
@@ -25,11 +25,44 @@ A file path solves a single graph. A directory processes all .hcp files unless `
 
 `--scramble SEED` permutes input order, vertex names, edge order and endpoint orientation. `--canonical` then normalizes vertex and edge order with igraph. Both maps are inverted before validation. The verifier independently reads the original graph files. It rejects duplicate records, missing graphs, repeated vertices, invalid edges and missing closure.
 
+## Automatic period discovery
+
+For a network with six local paths per region, the solver checks whether the allowed transitions form alternating six-cycles. Each such cycle gives a choice between two orientations. One choice defines the successors for P. Its complement defines the successors for B.
+
+1. Find the shortest length for which every P orbit can have that exact length.
+2. Keep the length and reconsider all orientations jointly for P and B. Try return times in ascending order. A return time of 14, for example, allows B orbits of lengths 1, 2, 7 and 14. Check that their least common multiple is 14.
+3. Use the resulting orbits to build one tour. The independent verifier checks the reconstructed tour against the original input.
+
+The search considers up to 300 regions, lengths and return times from 1 through 16, and up to 65,536 candidate walks per length. It considers only the shortest feasible P length. The CPU enumerates walks with prefix pruning. CUDA joins two half walks and propagates compatible orientations in parallel. SAT checks feasibility for P and resolves remaining choices. If the solver finds no usable plan, it can try other methods within the remaining time.
+
+The optional `periods` field records each plan's region count, `p_length`, `b_return` and whether the corresponding subgraph was restored. The CSV stores this list as JSON. The verifier checks the tour. To check the discovery rule independently, [the tests](../tests/test_periods.py) exhaust all orientations on small synthetic networks, including one with a 21-step return outside the bound.
+
 ## Recorded Python runs
 
-The [full run](../results/python.csv) used five independent processes sharing one GPU. Each process received graph IDs in descending order with the same remainder modulo five. Each graph was submitted once with a 90-second soft deadline. The reported times include preprocessing, JIT work inside the solve, search, transfers and reconstruction. They exclude file I/O, engine construction and final verification. Timing checks occur between operations, so this is a soft limit. Simultaneous runs contend for the same hardware. The sum of these times is not wall time.
+The [automatic-period run](../results/auto-periods.csv) and the [earlier fixed-period run](../results/python.csv) each used five independent processes sharing one GPU. Each process received graph IDs in descending order with the same remainder modulo five. Each graph was submitted once with a 90-second soft deadline. The reported times include preprocessing, JIT work inside the solve, search, transfers and reconstruction. They exclude file I/O, engine construction and final verification. Timing checks occur between operations, so this is a soft limit. Simultaneous runs contend for the same hardware. The sum of these times is not wall time.
 
-The [17-graph check](../results/python-scrambled17.csv) used a new virtual environment, one process and the following commands. The 17 IDs select a test set only. The solver receives only the graph.
+In the automatic-period run, the 18 networks solved with period discovery had 70 regions (10 graphs), 140 regions (7 graphs) or 210 regions (1 graph). All returned the same pair. An earlier attempt stopped in one worker without a diagnostic. That worker's 201 graphs passed on retry. The archive contains a fresh five-process run from start to finish.
+
+## Checking the 18 periodic cases
+
+The original GPU run, a separate CPU run and a GPU run with shuffled and then canonicalized inputs all found (10, 14) on the same 18 graphs. A trial with the older SAT schedule timed out on shuffled graph 761 after restoring its periodic component. The remaining component had 829 vertices. The solver now gives MiniSat at most five seconds or half the remaining budget, whichever is shorter, on degree-four components that reach SAT. It then tries CaDiCaL if needed. This rule applies to every input.
+
+The following commands select the same test subset using the archived CSV. Only the graph reaches the solver. The checker reads the original inputs and verifies the tours. Replace the two archive paths with `cpu.jsonl` and `shuffled.jsonl` to check a fresh run.
+
+~~~powershell
+$ids = Import-Csv results/auto-periods.csv |
+    Where-Object periods |
+    ForEach-Object { [int]($_.file.Substring(5).Split('.')[0]) } |
+    Sort-Object -Descending
+python -m fhcp D:\FHCP --device cpu --ids $ids --out cpu.jsonl
+python -m fhcp D:\FHCP --device cuda --ids $ids --scramble 20261214 --canonical --out shuffled.jsonl
+python tools/verify_python.py D:\FHCP results/auto-cpu18.jsonl.xz --ids $ids
+python tools/verify_python.py D:\FHCP results/auto-shuffled18.jsonl.xz --ids $ids
+~~~
+
+## Historical Python checks
+
+The earlier fixed-period [17-graph check](../results/python-scrambled17.csv) used a new virtual environment, one process and the following commands. The 17 IDs select a test set only. The solver receives only the graph.
 
 ~~~powershell
 $ids = (Import-Csv evidence/StructHCP-table5-17.csv).graph
@@ -45,7 +78,7 @@ python tools/verify_python.py D:\FHCP results/python-scrambled17.jsonl.xz --ids 
 | [solver](../fhcp/solver.py) | Choose routines by structure and reassemble original edges |
 | [plans](../fhcp/plans.py), [boundary](../fhcp/boundary.py), [gpu](../fhcp/gpu.py) | Schedule boundary joins and use the same transition functions on CPU and CUDA |
 | [routes](../fhcp/routes.py), [canonical](../fhcp/canonical.py) | Enumerate local traversals, fold symmetries and reject isolated components |
-| [courses](../fhcp/courses.py), [period_gpu](../fhcp/period_gpu.py) | Detect periods 10 and 14, propagate orientation support and merge cycles |
+| [periods](../fhcp/periods.py), [period_gpu](../fhcp/period_gpu.py), [courses](../fhcp/courses.py) | Discover compatible periods, propagate orientations and merge cycles |
 | [switches](../fhcp/switches.py) | Contract squares, coordinate districts and restore a connected cycle |
 | [search](../fhcp/search.py) | Enforce degrees with PySAT and learn connectivity constraints from disconnected covers |
 

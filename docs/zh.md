@@ -1,13 +1,19 @@
 # 我引导 AI 找到了一种方法，解完了 FHCP 全部 1,001 张图
 
-**Python 版和 C++ 首版都解出了全部 1,001 张图，其中 999 张图用 C++ 求解更快。** 两版找到的每个环都在原图上通过了独立验证。
+**Python 版和 C++ 首版都解出了全部 1,001 张图，其中 997 张图用 C++ 求解更快。** 两版找到的每个环都在原图上通过了独立验证。
 
 | 实现 | 验证通过 | 单图耗时中位数 | 最慢单图 | 10 秒内解出 |
 |:---|---:|---:|---:|---:|
-| [Python + Numba CUDA · 当前版](../results/python.csv) | 1,001 / 1,001 | 332.553 毫秒 | 27.169 秒 | 973 张 |
+| [Python + Numba CUDA · 自动发现周期](../results/auto-periods.csv) | 1,001 / 1,001 | 167.272 毫秒 | 41.740 秒 | 985 张 |
 | [C++ + CUDA · v1.0.0](../results/all_runs.csv) | 1,001 / 1,001 | **17.832 毫秒** | **3.467 秒** | **1,001 张** |
 
-这两轮测试中，Python 版的单图耗时中位数约为 C++ 首版的 **18.65 倍**。两版都使用原始顶点编号和边顺序。Python 版由 5 个进程共享一张 GTX 1060，每图软时限为 90 秒。C++ 首版逐图处理。两版的搜索实现也有差异，耗时差距包含了这些因素的影响。
+这两轮测试中，Python 版的单图耗时中位数约为 C++ 首版的 **9.38 倍**。两版都使用原始顶点编号和边顺序。Python 版由 5 个进程共享一张 GTX 1060，每图软时限为 90 秒。C++ 首版逐图处理。两版的搜索实现也有差异，耗时差距包含了这些因素的影响。
+
+## 10 和 14 是怎么来的？
+
+早期版本把 10 和 14 写在了程序里。现在，[Python 求解器](../fhcp/periods.py)从区域之间的连接关系里找两套相互配合的走法。第一套要求每个小环一样长，第二套允许小环长短不一，只要走到某一步时，所有起点都能同时回到原位。CPU 和 GPU 都从 1 步开始试，最多试到 16 步。
+
+这次有 [18 张图](../results/auto-periods.csv)自动找到了 **10 和 14**，并据此拼出了完整的环。[CPU 和 GPU 的结果一致](reproduction.md#checking-the-18-periodic-cases)。把这 18 张图打乱后再做规范化，GPU 仍然找到了同一组周期，所有环都通过了验证。其中 8 张属于那 17 张难图，另外 9 张难图走的是 `transit` 分支。在[自建的小图](../tests/test_periods.py)上，同一套程序还找到了 **(3, 3)、(3, 9)、(4, 12)、(5, 15)**。我们逐一试遍了小图上的所有方向组合，核对了这四组数。
 
 ## 运行 Python 版
 
@@ -21,9 +27,9 @@ python -m fhcp D:\FHCP --device cuda --out run.jsonl
 python tools/verify_python.py D:\FHCP run.jsonl
 ~~~
 
-没有 NVIDIA 显卡时，安装 `requirements.txt` 并使用 `--device cpu`。只想核对已保存的 Python 版结果，可以运行 `python tools/verify_python.py D:\FHCP results/python.jsonl.xz`。
+没有 NVIDIA 显卡时，安装 `requirements.txt` 并使用 `--device cpu`。只想核对已保存的 Python 版结果，可以运行 `python tools/verify_python.py D:\FHCP results/auto-periods.jsonl.xz`。
 
-我们还在干净环境里打乱了题序、顶点编号、边和端点顺序。开启规范化后，Python 版再次通过了全部 [17 张难图](../results/python-scrambled17.csv)。
+我们还在干净环境里打乱了题序、顶点编号、边和端点顺序。开启规范化后，早期固定周期的 Python 版通过了全部 [17 张难图](../results/python-scrambled17.csv)。
 
 ### 两版的逻辑差在哪
 
@@ -102,7 +108,7 @@ python tools/verify_python.py D:\FHCP run.jsonl
 
 程序从图里找出有多种局部走法的区域。一处选择会限制相邻区域还能怎样连接。若当前选择只形成多个小环，程序就能排除一批同样无法连通的组合。
 
-[主程序](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/complete.cpp)读取图的顶点数、边数和边端点。[审计脚本](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/tools/blind_run.py)单独编译求解源码，运行目录启动时只有新程序、三份 CUDA 源文件和图数据。审查源码时没有发现按题号查答案、读取已存路径或硬编码完整路径的逻辑。算法确实经过针对 FHCP 的开发，例如六种局部走法以及周期 10 和 14。这些结构规则、显式搜索和冲突学习都参与了求解。随机重排会保留原有的图结构，无法检验对全新图族的泛化能力。
+[主程序](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/complete.cpp)读取图的顶点数、边数和边端点。[审计脚本](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/tools/blind_run.py)单独编译求解源码，运行目录启动时只有新程序、三份 CUDA 源文件和图数据。审查源码时没有发现按题号查答案、读取已存路径或硬编码完整路径的逻辑。C++ 首版确实经过针对 FHCP 的开发，例如六种局部走法以及周期 10 和 14。这些结构规则、显式搜索和冲突学习都参与了求解。随机重排会保留原有的图结构，无法检验对全新图族的泛化能力。
 
 ## 17 张难图上的本机实验
 

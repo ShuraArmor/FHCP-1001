@@ -11,6 +11,7 @@ class Solver:
     """Reuse the GPU buffers across graphs. A failed branch means unknown."""
 
     def __init__(self, device="auto"):
+        self.periods = []
         self.tables = None
         if device not in ("cpu", "auto", "cuda"):
             raise ValueError(device)
@@ -57,21 +58,45 @@ class Solver:
             if data:
                 net, inside = data
                 if all(len(row) == 6 for row in net.blocks):
-                    if net.n % 10 == 0:
+                    from .periods import discover
+
+                    plan = discover(net, until, self.tables is not None)
+                    if plan is not None:
                         from .courses import courses
 
-                        path = courses(net, until, self.tables is not None)
-                        self.branch = "courses"
-                    else:
+                        path = courses(net, plan, until)
+                        result = net.restore(f, inside, path)
+                        self.periods.append(
+                            dict(
+                                regions=net.n,
+                                p_length=plan.p_length,
+                                b_return=plan.b_return,
+                                restored=bool(result),
+                            )
+                        )
+                        if result:
+                            self.branch = "courses"
+                            return result
+                    if perf_counter() < until:
                         from .canonical import transit
 
-                        path = transit(net, until)
-                        self.branch = "transit"
-                    if result := net.restore(f, inside, path):
-                        return result
-        return search(f, until, "m22" if f.high == 4 else "cadical195")
+                        if result := net.restore(f, inside, transit(net, until)):
+                            self.branch = "transit"
+                            return result
+        if f.high == 4:
+            # Vertex order can make MiniSat stall on a sibling of an already
+            # solved periodic component. Reserve time for a different search.
+            now = perf_counter()
+            if now >= until:
+                return
+            cutoff = now + min(5.0, (until - now) / 2)
+            if path := search(f, cutoff, "m22"):
+                return path
+        if perf_counter() < until:
+            return search(f, until, "cadical195")
 
     def solve(self, g, seconds=90):
+        self.periods = []
         self.branch = "split"
         until = perf_counter() + seconds
         f = Field(g)

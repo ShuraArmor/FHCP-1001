@@ -1,61 +1,56 @@
-"""Match forward and reverse half walks and propagate 1024 orientations."""
+"""Enumerate orbits by meeting half walks and propagate packed orientations."""
 
 from numba import cuda, int32, uint32
 import numpy as np
 
+from .periods import MAX_PERIOD, MAX_REGIONS, MAX_WALKS, SUPPORT_BITS, SUPPORT_MASK
+
+HALF_WIDTH = 1 << (MAX_PERIOD // 2)
+WORDS = 32
+DOMAIN_SIZE = 4 * MAX_REGIONS
+SUPPORT_SIZE = 24 * MAX_REGIONS
+
 
 @cuda.jit
-def halves(arcs, count, out):
-    ends = cuda.shared.array(128, int32)
-    codes = cuda.shared.array(128, int32)
-    block = cuda.blockIdx.x
-    d = block // len(arcs)
-    start = block % len(arcs)
-    h = 7 if d else 5
-    width = 1 << h
+def halves(arcs, length, count, out):
+    # One block per minimum state. A lane can do one walk in each direction.
+    # The forward side gets the extra step for odd lengths.
+    ends = cuda.shared.array(HALF_WIDTH, int32)
+    codes = cuda.shared.array(HALF_WIDTH, int32)
+    start = cuda.blockIdx.x
     lane = cuda.threadIdx.x
-    reverse = lane >= width
-    bits = lane & (width - 1)
-    v = start
-    z = 0
-    if lane < 2 * width:
-        for t in range(h):
-            j = (bits >> (h - 1 - t)) & 1
-            if reverse:
-                x = arcs[v, 2 + j]
-                z |= ((x & 1) ^ d) << t
-                x >>= 1
-            else:
-                x = arcs[v, j ^ d]
-            if x <= start:
-                if (
-                    not reverse
-                    and x == start
-                    and (2 * h) % (t + 1) == 0
-                    and bits % (1 << (h - 1 - t)) == 0
-                ):
-                    pos = cuda.atomic.add(count, 0, 1)
-                    if pos < len(out):
-                        out[pos] = (block << 14) | (bits << h)
+    back = length // 2
+    front = length - back
+    if lane < 1 << back:
+        v = start
+        z = 0
+        for t in range(back):
+            x = arcs[v, 2 + ((lane >> t) & 1)]
+            z |= (x & 1) << t
+            v = x >> 1
+            if v <= start:
                 v = -1
                 break
-            v = x
-        if reverse:
-            ends[bits] = v
-            codes[bits] = z
+        ends[lane] = v
+        codes[lane] = z
     cuda.syncthreads()
-    if not reverse and v >= 0:
-        for j in range(width):
+    if lane < 1 << front:
+        v = start
+        for t in range(front):
+            v = arcs[v, (lane >> (front - 1 - t)) & 1]
+            if v <= start and length > 1:
+                return
+        for j in range(1 << back):
             if ends[j] == v:
                 pos = cuda.atomic.add(count, 0, 1)
                 if pos < len(out):
-                    out[pos] = (block << 14) | (bits << h) | codes[j]
+                    out[pos] = (start << length) | (lane << back) | codes[j]
 
 
 @cuda.jit
 def support(code, tails, result):
-    dom = cuda.shared.array(1200, uint32)
-    sup = cuda.shared.array(7200, uint32)
+    dom = cuda.shared.array(DOMAIN_SIZE, uint32)
+    sup = cuda.shared.array(SUPPORT_SIZE, uint32)
     status = cuda.shared.array(2, uint32)
     w = cuda.blockIdx.x
     lane = cuda.threadIdx.x
@@ -74,17 +69,17 @@ def support(code, tails, result):
         cuda.syncthreads()
         for c in range(lane, code.shape[1], cuda.blockDim.x):
             mask = full
-            for i in range(14):
+            for i in range(code.shape[0]):
                 k = code[i, c]
                 if k < 0:
                     break
-                mask &= dom[k >> 13]
+                mask &= dom[k >> SUPPORT_BITS]
             if mask:
-                for i in range(14):
+                for i in range(code.shape[0]):
                     k = code[i, c]
                     if k < 0:
                         break
-                    cuda.atomic.or_(sup, k & 8191, uint32(mask))
+                    cuda.atomic.or_(sup, k & SUPPORT_MASK, uint32(mask))
         cuda.syncthreads()
         for g in range(lane, n, cuda.blockDim.x):
             x, y = dom[2 * g], dom[2 * g + 1]
@@ -105,23 +100,27 @@ def support(code, tails, result):
         result[w, i] = dom[i] & status[0]
 
 
-def candidates(arcs):
-    out = cuda.device_array(1000000, np.int32)
+def candidates(arcs, length):
+    out = cuda.device_array(MAX_WALKS, np.int32)
     size = cuda.to_device(np.zeros(1, np.int32))
-    halves[2 * len(arcs), 256](cuda.to_device(arcs), size, out)
+    halves[len(arcs), HALF_WIDTH](cuda.to_device(arcs), length, size, out)
     n = int(size.copy_to_host()[0])
-    return out[: min(n, len(out))].copy_to_host()
+    if n > len(out):
+        return None
+    return out[:n].copy_to_host() if n else np.empty(0, np.int32)
 
 
 def choose(code, tails):
     n = len(tails)
-    result = np.full((32, 2 * n), 0xFFFFFFFF, np.uint32)
-    for i in range(min(10, n)):
-        for w in range(32):
+    result = np.full((WORDS, 2 * n), 0xFFFFFFFF, np.uint32)
+    # Each word holds 32 trials. Pin only the bits needed to seed these trials.
+    seed_bits = (WORDS * 32 - 1).bit_length()
+    for i in range(min(seed_bits, n)):
+        for w in range(WORDS):
             a = sum(((32 * w + j) >> i & 1) << j for j in range(32))
             result[w, 2 * i : 2 * i + 2] = (0xFFFFFFFF ^ a, a)
     device = cuda.to_device(result)
-    support[32, 256](cuda.to_device(code), cuda.to_device(tails), device)
+    support[WORDS, 256](cuda.to_device(code), cuda.to_device(tails), device)
     domains = device.copy_to_host()
     alive = np.bitwise_and.reduce(domains[:, 0::2] ^ domains[:, 1::2], axis=1)
     for w in np.flatnonzero(alive):

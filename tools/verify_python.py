@@ -65,7 +65,11 @@ def main():
                 lineterminator="\n",
             )
             writer.writeheader()
-            writer.writerows(rows[name] for name in names)
+            for name in names:
+                row = rows[name].copy()
+                if "periods" in row:
+                    row["periods"] = json.dumps(row["periods"], separators=(",", ":"))
+                writer.writerow(row)
     times = [row["seconds"] for row in rows.values()]
     print(f"{len(rows)} verified, median {median(times):.6f}s, max {max(times):.6f}s")
 
