@@ -1,12 +1,26 @@
 # I guided AI to develop a solver that cracked all 1,001 FHCP graphs
 
-**1,001 verified cycles in 94.55 seconds of solver time** in the [v1.0.0 run](https://github.com/ShuraArmor/FHCP-1001/releases/tag/v1.0.0). Our [median solve time](results/all_runs.csv) was **17.832 ms**. The [published medians](https://arxiv.org/pdf/2610.14780#page=6) were roughly **151× ours** for StructHCP (2.69 s) and **238× ours** for Cut-set CEGAR (4.24 s).
+**The Python solver found [1,001 verified Hamiltonian cycles on 1,001 FHCP graphs](results/python.csv).** On a fresh install, all [17 hard cases](results/python-scrambled17.csv) passed again after shuffling and canonicalization.
+
+~~~sh
+python -m pip install -r requirements-cuda.txt
+python -m fhcp /path/to/FHCP --device cuda --out run.jsonl
+python tools/verify_python.py /path/to/FHCP run.jsonl
+~~~
+
+[Setup and CPU instructions](docs/reproduction.md) · [Python source](fhcp) · [Verify saved Python cycles](results/python.jsonl.xz) · [中文说明](docs/zh.md)
+
+Five Python processes shared a GTX 1060. With a soft budget of 90 seconds per graph, the median was **0.333 s** and the longest solve took **27.169 s**. The timings and comparisons below belong to the earlier C++ experiments.
+
+## Original C++ benchmark
+
+**The original C++ solver verified 1,001 cycles in 94.55 seconds of solver time** in the [v1.0.0 run](https://github.com/ShuraArmor/FHCP-1001/releases/tag/v1.0.0). Our [median solve time](results/all_runs.csv) was **17.832 ms**. The [published medians](https://arxiv.org/pdf/2610.14780#page=6) were roughly **151× ours** for StructHCP (2.69 s) and **238× ours** for Cut-set CEGAR (4.24 s).
 
 I worked with OpenAI Codex to build FHCP-1001. We solved **16 more graphs** than the [2016 competition winners](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/). The timing ratios compare separate runs on different hardware, each over the graphs that method solved.
 
 [The AI collaboration](#how-i-worked-with-ai-to-solve-all-1001-graphs) · [Verify the cycles](#verify-without-a-gpu) · [Reproduce the runs](docs/reproduction.md) · [Algorithm](docs/method.md) · [Audit the solver](docs/audit.md) · [中文说明](docs/zh.md)
 
-## FHCP Challenge Set results
+## FHCP Challenge Set results for the original C++ release
 
 | FHCP Challenge Set | Solved / 1,001 | Coverage | Unsolved | Solved in ≤10 s each | Median per solve |
 |:---|---:|---:|---:|---:|---:|
@@ -43,7 +57,7 @@ The released solver also relies on explicit search, conflict learning and rules 
 
 ## What happens when the inputs change?
 
-**The current solver verified 1,001/1,001 on the exact permutation where v1.0.0 scored 997/1,001.** The [default run](evidence/isomorphism/native/report.csv) solved every graph on its first attempt in 84.75 s combined, with a maximum of 2.588 s. With `--canonical`, the original graphs and two independently shuffled sets produced the same 1,001 input hashes after alignment. Each set was solved separately. The historical shuffle took **117.08 s** including normalization and inverse mapping, with a maximum of **3.039 s**. A second shuffle took **121.87 s**. See the [new results, source changes and commands](docs/isomorphism.md).
+**The updated C++ solver verified 1,001/1,001 on the exact permutation where v1.0.0 scored 997/1,001.** The [default run](evidence/isomorphism/native/report.csv) solved every graph on its first attempt in 84.75 s combined, with a maximum of 2.588 s. With `--canonical`, the original graphs and two independently shuffled sets produced the same 1,001 input hashes after alignment. Each set was solved separately. The historical shuffle took **117.08 s** including normalization and inverse mapping, with a maximum of **3.039 s**. A second shuffle took **121.87 s**. See the [new results, source changes and commands](docs/isomorphism.md).
 
 ### Historical results for v1.0.0
 
@@ -59,11 +73,11 @@ The first four runs used two input orders. The last run moved **every graph** to
 
 The five historical rows used the [v1.0.0 solver](https://github.com/ShuraArmor/FHCP-1001/tree/v1.0.0/src) on an Intel Core i7-8750H and a GeForce GTX 1060 6 GB. The solver clock starts with each graph in memory and includes preprocessing, device work and transfers, search, retries and reconstruction, including time spent on misses. It excludes one-time initialization, file I/O and separate verification. The [later GPU prototype](experiments/gpu/README.md) was evaluated separately.
 
-## How it finds a cycle
+## How the original solver finds a cycle
 
 The solver looks for regions that can be traversed in several ways. Each local choice determines which connections remain available to neighboring regions. When a candidate closes into disconnected loops, the search can rule out a whole family of choices that would keep them apart. The [switch checker](evidence/priority/verify_certificate.py) replays the ten merges on graph 960.
 
-The [hybrid algorithm](docs/method.md) chooses routines from the graph structure. It uses explicit search, conflict learning and GPU dynamic programming. We tuned it on this benchmark, including the choice of periods 10 and 14. The [solver input](src/field.hpp) consists of vertex and edge counts and edge endpoints. The archived tours are used by the checker. The [source-only test](tools/blind_run.py) runs a fresh build in a directory containing only the executable, three CUDA source files and the generated graph stream.
+The [hybrid algorithm](docs/method.md) chooses routines from the graph structure. It uses explicit search, conflict learning and GPU dynamic programming. We tuned it on this benchmark, including the choice of periods 10 and 14. The [solver input](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/field.hpp) consists of vertex and edge counts and edge endpoints. The archived tours are used by the checker. The [source-only test](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/tools/blind_run.py) runs a fresh build in a directory containing only the executable, three CUDA source files and the generated graph stream.
 
 ## Verify without a GPU
 

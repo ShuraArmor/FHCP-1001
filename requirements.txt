@@ -1,0 +1,5 @@
+# Tested together on CPython 3.12.
+numpy==1.26.4
+numba==0.60.0
+python-sat==1.9.dev27
+igraph==1.0.0

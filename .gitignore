@@ -15,3 +15,6 @@ out/
 /results/*.txt.gz
 /experiments/gpu/*.txt.gz
 /evidence/priority/paired.txt
+.venv/
+.ruff_cache/
+/*.jsonl

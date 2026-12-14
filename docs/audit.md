@@ -1,15 +1,17 @@
 # Can the solver see the answer?
 
+> Historical C++ experiment. Use the [matching source tree](https://github.com/ShuraArmor/FHCP-1001/tree/e121758d0c572e2d153d5a1078ad4543231e99f8) for the commands and timings below.
+
 The [v1.0.0 solver](https://github.com/ShuraArmor/FHCP-1001/tree/66a4910ece89091d339b5e853439cacc369459c4/src) was developed on the FHCP Challenge Set. We inspected how the executable gets its input, then built and ran it again without copying any result archives into its build or run directory. These checks found no evidence of stored-tour lookup or routing by graph number. They do not prove performance on unseen families.
 
 ## Follow the data
 
 | Question | What the published source does |
 |:---|:---|
-| What does the executable read? | [complete.cpp](../src/complete.cpp) opens the binary graph stream. [G::read](../src/field.hpp) reads vertex and edge counts followed by pairs of endpoints. [device.hpp](../src/device.hpp) reads three CUDA kernels for runtime compilation. |
-| Is a problem number used to pick a solution? | The executable numbers graphs in arrival order. The graph object stores that counter. [cuts.hpp](../src/cuts.hpp) copies it to pieces and [compact.hpp](../src/compact.hpp) initializes a smaller graph's ID. We found no branch, seed or solution lookup based on that field. |
-| What chooses a branch? | [Engine](../src/orbit.hpp) tests forced edges, degrees, graph size, cuts and boundary width. [Transit](../src/transit.hpp) constructs links between local traversals. [Courses](../src/courses.hpp) searches over alternating matchings on the supplied graph. |
-| Where are the answers? | [results](../results) holds compressed output logs, including the two full sets of tours. [tours.py](../tools/tours.py) reconstructs them for [verify.py](../tools/verify.py). Neither program is part of solving a new input. [run.py](../tools/run.py) builds fresh inputs, runs the solver and then checks its output. |
+| What does the executable read? | [complete.cpp](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/complete.cpp) opens the binary graph stream. [G::read](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/field.hpp) reads vertex and edge counts followed by pairs of endpoints. [device.hpp](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/device.hpp) reads three CUDA kernels for runtime compilation. |
+| Is a problem number used to pick a solution? | The executable numbers graphs in arrival order. The graph object stores that counter. [cuts.hpp](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/cuts.hpp) copies it to pieces and [compact.hpp](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/compact.hpp) initializes a smaller graph's ID. We found no branch, seed or solution lookup based on that field. |
+| What chooses a branch? | [Engine](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/orbit.hpp) tests forced edges, degrees, graph size, cuts and boundary width. [Transit](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/transit.hpp) constructs links between local traversals. [Courses](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/courses.hpp) searches over alternating matchings on the supplied graph. |
+| Where are the answers? | [results](../results) holds compressed output logs, including the two full sets of tours. [tours.py](../tools/tours.py) reconstructs them for [verify.py](../tools/verify.py). Neither program is part of solving a new input. [run.py](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/tools/run.py) builds fresh inputs, runs the solver and then checks its output. |
 | What is tuned? | Recognition rules, branch order, seeds, limits, the six-choice representation and periods 10 and 14 were developed with access to the benchmark. Some instances share an isomorphic core. These are substantive specializations. |
 
 ## Repeat the input test
@@ -22,7 +24,7 @@ Use the [Windows build environment](reproduction.md#build-and-run) and the origi
 python tools/blind_run.py $G --out out/audit
 ~~~
 
-The [script](../tools/blind_run.py) compiles the released C++ source with the flags in [build_complete.ps1](../src/build_complete.ps1). It creates a temporary working directory containing just the new executable, three CUDA source files and a freshly generated binary graph stream. This separates files by directory without restricting operating system access.
+The [script](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/tools/blind_run.py) compiles the released C++ source with the flags in [build_complete.ps1](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/build_complete.ps1). It creates a temporary working directory containing just the new executable, three CUDA source files and a freshly generated binary graph stream. This separates files by directory without restricting operating system access.
 
 1. Start with all 1,001 graph numbers and shuffle until none retains its original position.
 2. Relabel the vertices, reorder the edges and randomly reverse their endpoint order. The graphs are undirected. The original graph number stays in the test harness.
