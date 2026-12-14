@@ -58,7 +58,7 @@ int main(int argc, char **argv) {
             cout << " " << v;
         cout << endl;
         if (i % 200 == 0 || i == 1001)
-            cerr << i << " hits=" << hits
+            cerr << i << " solved_within_15s=" << hits
                  << " s=" << chrono::duration<double>(Clock::now() - begin).count() << endl;
     }
 }

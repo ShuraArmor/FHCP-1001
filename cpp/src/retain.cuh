@@ -1,6 +1,5 @@
 // One block per graph. Two rows of frontier labels. Each lane extends
 // independent paths. Equal external signatures coalesce via atomicCAS.
-typedef unsigned long long Key;
 __device__ int code(Key x, int i) {
     return int(x >> (4 * i)) & 15;
 }

@@ -11,19 +11,16 @@ int main() {
             if (!(cin >> a >> b) || !net.link(i, a) || !net.link(i, b))
                 return 1;
         }
-        int length = 0, ret = 0;
-        V p, b;
-        vector<V> triples;
-        PeriodSearch search(net, Tm::now() + chrono::seconds(5));
-        if (!search.discover(p, b, triples, length, ret, limit)) {
+        auto plan = PeriodSearch::discover(net, Tm::now() + chrono::seconds(5), limit);
+        if (!plan) {
             cout << "0 0\n";
             continue;
         }
         // Exercise the consumer too. These networks admit exactly one visit
         // per region and none of their region counts is a multiple of ten.
-        Courses solver(net);
+        Courses solver(net, *plan);
         V path = solver.solve(Tm::now() + chrono::seconds(5));
-        if (solver.pLength != length || solver.bReturn != ret || int(path.size()) != n)
+        if (int(path.size()) != n)
             return 2;
         V seen(n);
         for (int i = 0; i < n; ++i) {
@@ -33,6 +30,6 @@ int main() {
             if (net.adj[0][v][0] != w && net.adj[0][v][1] != w)
                 return 4;
         }
-        cout << length << " " << ret << "\n";
+        cout << plan->pLength << " " << plan->bReturn << "\n";
     }
 }

@@ -1,5 +1,5 @@
-#include "districts.hpp"
 #pragma once
+#include "districts.hpp"
 #include "sequence.hpp"
 #include "twin.hpp"
 #include "meet.hpp"
@@ -50,14 +50,16 @@ struct Engine {
             if (high == 4) {
                 Transit route(x);
                 int work = 0, scale = 0;
-                if (route.valid && route.all.n <= PeriodSearch::maxRegions) {
-                    Courses z(route.all);
-                    auto sol = z.solve(start + chrono::milliseconds(LIMIT_MS - 75));
-                    if (auto path = route.restore(sol); !path.empty()) {
-                        periods.push_back({z.n, z.pLength, z.bReturn});
-                        branch = "courses";
-                        stats.lessons += z.trials;
-                        return path;
+                if (route.valid) {
+                    const auto stop = start + chrono::milliseconds(LIMIT_MS - 75);
+                    if (auto plan = PeriodSearch::discover(route.all, stop)) {
+                        Courses courses(route.all, *plan);
+                        if (auto path = route.restore(courses.solve(stop)); !path.empty()) {
+                            periods.push_back({route.all.n, plan->pLength, plan->bReturn});
+                            branch = "courses";
+                            stats.lessons += courses.trials;
+                            return path;
+                        }
                     }
                 }
                 // A relabeling can produce the exact same reduced problem. Keep its

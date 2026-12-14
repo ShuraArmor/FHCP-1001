@@ -47,10 +47,8 @@ struct Device {
         ck(cuInit(0));
         ck(cuDeviceGet(&dev, 0));
         ck(cuCtxCreate(&ctx, CU_CTX_SCHED_BLOCKING_SYNC, dev));
-        auto src = filetext("link.cuh") + filetext("region.cuh");
-        string legacy = filetext("retain.cuh");
-
-        src += legacy.substr(legacy.find("__device__ int code"));
+        // link.cuh defines Key for both kernels in this NVRTC translation unit.
+        auto src = filetext("link.cuh") + filetext("region.cuh") + filetext("retain.cuh");
         nvrtcProgram pg;
         ck(nvrtcCreateProgram(&pg, src.c_str(), "atlas.cu", 0, nullptr, nullptr));
         const char *opts[] = {"--gpu-architecture=compute_61", "--std=c++14"};

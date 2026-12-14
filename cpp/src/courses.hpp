@@ -2,26 +2,33 @@
 #include "transit.hpp"
 #include "periods.hpp"
 #include <omp.h>
+
+// Assemble a regional tour from a validated pair of complementary permutations.
 struct Courses {
     const Routes &r;
-    int n, m, pLength = 0, bReturn = 0;
-    V P, B, part;
-    vector<V> triples, periods, components;
+    const PeriodPlan &plan;
+    const int n, m;
+    V part;
+    vector<V> periods, components;
     vector<pair<int, V>> modes;
-    explicit Courses(const Routes &src) : r(src), n(src.n), m(6 * n), part(m, -1) {}
+    int trials = 0;
+    Courses(const Routes &src, const PeriodPlan &plan)
+        : r(src), plan(plan), n(src.n), m(6 * n), part(m, -1) {}
+
     bool partition() {
         V seen(m);
         for (int x = 0; x < m; x++)
             if (!seen[x]) {
                 V a;
-                for (int j = x; !seen[j]; j = P[j])
+                for (int j = x; !seen[j]; j = plan.primary[j])
                     a.push_back(j), seen[j] = 1;
-                if (int(a.size()) != pLength)
+                if (int(a.size()) != plan.pLength)
                     return false;
                 periods.push_back(a);
             }
         return true;
     }
+
     bool buildModes(Tm::time_point until) {
         V queue;
         for (int x = 0; x < m; x++)
@@ -37,7 +44,7 @@ struct Courses {
                         if (part[u] < 0)
                             part[u] = i, queue.push_back(u);
                     };
-                    add(P[v]);
+                    add(plan.primary[v]);
                     for (int h = v / 6 * 6; h < v / 6 * 6 + 6; h++)
                         add(h);
                 }
@@ -72,7 +79,7 @@ struct Courses {
                         while (!used[w / 6]) {
                             used[w / 6] = 1;
                             a.push_back(w);
-                            w = P[w];
+                            w = plan.primary[w];
                         }
                         if (w == start)
                             self(self);
@@ -88,7 +95,8 @@ struct Courses {
             }
         return true;
     }
-    int trials = 0;
+
+    // Relax selected components while preserving plan.primary on the rest.
     V flexible(Tm::time_point until) {
         int h = components.size();
         if (h > 15)
@@ -103,7 +111,7 @@ struct Courses {
                 if (mask >> i & 1)
                     size += components[i].size() / 6;
             int touched = 0, inside = 0, links = 0;
-            for (auto &t : triples) {
+            for (auto &t : plan.triples) {
                 int nb = 0;
                 for (int x : t)
                     nb |= 1 << part[x];
@@ -135,7 +143,7 @@ struct Courses {
             Vessel v(r);
             for (int i = 0; i < m; i++)
                 if (!(mask >> part[i] & 1))
-                    y.add({2 * i + 1, 2 * P[i]});
+                    y.add({2 * i + 1, 2 * plan.primary[i]});
             for (auto &[k, form] : modes)
                 if (mask >> k & 1) {
                     V ban;
@@ -149,9 +157,11 @@ struct Courses {
         trials = calls;
         return ans;
     }
+
+    // Each three-way switch joins three disjoint plan.primary orbits into one.
     V join(Tm::time_point until) {
         int h = periods.size();
-        V ix(m), use(h), busy(n), next = P, ans;
+        V ix(m), use(h), busy(n), next = plan.primary, ans;
         for (int i = 0; i < h; i++)
             for (int x : periods[i])
                 ix[x] = i;
@@ -173,8 +183,8 @@ struct Courses {
         V valid(h);
         for (int i = 0; i < h; i++)
             valid[i] = legal(i);
-        for (int j = 0; j < int(triples.size()); j++) {
-            auto &t = triples[j];
+        for (int j = 0; j < int(plan.triples.size()); j++) {
+            auto &t = plan.triples[j];
             bool ok = true;
             for (int x : t) {
                 int i = ix[x];
@@ -208,7 +218,7 @@ struct Courses {
                     key[i / 8] |= char(1 << (i % 8));
             if (!known.insert(key).second)
                 return false;
-            if (num * pLength == n) {
+            if (num * plan.pLength == n) {
                 V path;
                 int u = -1;
                 for (int i = 0; i < h; i++)
@@ -230,7 +240,7 @@ struct Courses {
             for (int i = 0; i < h; i++)
                 if (use[i])
                     for (int j : link[i]) {
-                        auto &t = triples[j];
+                        auto &t = plan.triples[j];
                         bool ok = true;
                         for (int x : t)
                             if (ix[x] != i && !legal(ix[x]))
@@ -240,14 +250,14 @@ struct Courses {
                         for (int x : t) {
                             if (ix[x] != i)
                                 change(ix[x], 1);
-                            next[x] = B[x];
+                            next[x] = plan.complement[x];
                         }
                         if (self(self, num + 2))
                             return true;
                         for (int x : t) {
                             if (ix[x] != i)
                                 change(ix[x], -1);
-                            next[x] = P[x];
+                            next[x] = plan.primary[x];
                         }
                     }
             return false;
@@ -262,11 +272,12 @@ struct Courses {
         trials = known.size();
         return ans;
     }
+
     V solve(Tm::time_point until) {
-        if (!PeriodSearch(r, until).discover(P, B, triples, pLength, bReturn) || !partition())
+        if (!partition())
             return {};
         // Every three-way switch removes two cycles. Even covers need broken orbits.
-        if (n % pLength == 0 && (n / pLength) % 2) {
+        if (n % plan.pLength == 0 && (n / plan.pLength) % 2) {
             auto a = join(until);
             if (!a.empty())
                 return a;

@@ -2,6 +2,12 @@
 #include "chain.hpp"
 #include "waves.hpp"
 
+struct PeriodPlan {
+    V primary, complement;
+    vector<V> triples;
+    int pLength, bReturn;
+};
+
 // Each alternating six-cycle has two possible matchings. One orientation
 // bit per triple chooses P. Flipping all the bits gives its complement B.
 class PeriodSearch {
@@ -145,15 +151,27 @@ class PeriodSearch {
 
   public:
     static constexpr int maxPeriod = 16, maxRegions = 300;
+    // One cache per search. Only expose a plan after both permutations pass validation.
+    static optional<PeriodPlan> discover(const Routes &routes, Deadline stop,
+                                         int limit = maxPeriod) {
+        if (routes.n < 1 || routes.n > maxRegions || limit < 1 || limit > maxPeriod ||
+            Tm::now() >= stop)
+            return nullopt;
+        return PeriodSearch(routes, stop).findPlan(limit);
+    }
+
+  private:
+    array<optional<Orbits>, maxPeriod + 1> cache;
+
     PeriodSearch(const Routes &routes, Deadline stop)
         : net(routes), m(6 * routes.n), until(stop), group(m, -1), sign(m) {}
 
     // First find the shortest uniform P. Then re-solve P jointly with B
     // for increasing common return times. Never pin the first P witness.
-    bool discover(V &p, V &b, vector<V> &triples, int &length, int &ret, int limit = maxPeriod) {
-        if (net.n < 1 || net.n > maxRegions || limit < 1 || limit > maxPeriod ||
-            Tm::now() >= until || !orientTriples(triples))
-            return false;
+    optional<PeriodPlan> findPlan(int limit) {
+        vector<V> triples;
+        if (!orientTriples(triples))
+            return nullopt;
         auto load = [&](int k) {
             if (cache[k])
                 return true;
@@ -164,47 +182,41 @@ class PeriodSearch {
             if (m % k)
                 continue;
             if (!load(k))
-                return false;
+                return nullopt;
             if (int(cache[k]->size()) * k < m)
                 continue;
             if (!choose(k, 0).empty())
                 break;
             if (interrupted)
-                return false;
+                return nullopt;
         }
         if (k > limit || interrupted)
-            return false;
+            return nullopt;
         for (int t = 1; t <= limit; ++t) {
             int support = 0;
             for (int d = 1; d <= t; ++d)
                 if (t % d == 0) {
                     if (!load(d))
-                        return false;
+                        return nullopt;
                     support += d * int(cache[d]->size());
                 }
             if (support < m)
                 continue;
             V model = choose(k, t);
             if (interrupted)
-                return false;
+                return nullopt;
             if (model.empty())
                 continue;
-            p.resize(m);
-            b.resize(m);
+            V p(m), b(m);
             for (int i = 0; i < m; ++i) {
                 int bit = sign[i] ^ model[group[i]];
                 p[i] = net.adj[0][i][bit];
                 b[i] = net.adj[0][i][bit ^ 1];
             }
             if (!check(p, k, true) || !check(b, t, false))
-                return false;
-            length = k;
-            ret = t;
-            return true;
+                return nullopt;
+            return PeriodPlan{move(p), move(b), move(triples), k, t};
         }
-        return false;
+        return nullopt;
     }
-
-  private:
-    array<optional<Orbits>, maxPeriod + 1> cache;
 };

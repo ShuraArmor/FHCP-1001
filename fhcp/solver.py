@@ -51,6 +51,44 @@ class Solver:
                 if f.graph.tour(take):
                     return take
 
+    def _regional_tour(self, f, until):
+        """Try periodic assembly first, then unrestricted transitions on the same network."""
+        from .routes import rooms
+
+        data = rooms(f)
+        if not data:
+            return
+        net, inside = data
+        if any(len(row) != 6 for row in net.blocks):
+            return
+
+        from .periods import discover
+
+        plan = discover(net, until, self.tables is not None)
+        if plan is not None:
+            from .courses import courses
+
+            path = courses(net, plan, until)
+            result = net.restore(f, inside, path)
+            self.periods.append(
+                dict(
+                    regions=net.n,
+                    p_length=plan.p_length,
+                    b_return=plan.b_return,
+                    restored=bool(result),
+                )
+            )
+            if result:
+                self.branch = "courses"
+                return result
+
+        if perf_counter() < until:
+            from .canonical import transit
+
+            if result := net.restore(f, inside, transit(net, until)):
+                self.branch = "transit"
+                return result
+
     def piece(self, f, until):
         if not f.valid:
             return None
@@ -71,38 +109,9 @@ class Solver:
                 if network and (result := network.solve(until)):
                     self.branch = "switches"
                     return result
-        if f.high == 4 and 0 not in f.used:
-            from .routes import rooms
-
-            data = rooms(f)
-            if data:
-                net, inside = data
-                if all(len(row) == 6 for row in net.blocks):
-                    from .periods import discover
-
-                    plan = discover(net, until, self.tables is not None)
-                    if plan is not None:
-                        from .courses import courses
-
-                        path = courses(net, plan, until)
-                        result = net.restore(f, inside, path)
-                        self.periods.append(
-                            dict(
-                                regions=net.n,
-                                p_length=plan.p_length,
-                                b_return=plan.b_return,
-                                restored=bool(result),
-                            )
-                        )
-                        if result:
-                            self.branch = "courses"
-                            return result
-                    if perf_counter() < until:
-                        from .canonical import transit
-
-                        if result := net.restore(f, inside, transit(net, until)):
-                            self.branch = "transit"
-                            return result
+        elif f.high == 4:
+            if result := self._regional_tour(f, until):
+                return result
         if f.high == 4:
             # Use MiniSatGH for this bounded edge search. MiniSat22 crashed
             # in solve_limited here during a Windows full-set run. Keep time
