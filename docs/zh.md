@@ -1,10 +1,19 @@
 # 我引导 AI 找到了一种方法，解完了 FHCP 全部 1,001 张图
 
-**这次用 Python 重新求解，还是 [1,001 / 1,001](../results/python.csv)，每个环都在原图上通过了独立验证。** 另建一个干净环境，打乱题序、顶点编号、边和端点顺序，开启规范化后，[17 张难图](../results/python-scrambled17.csv)也全部通过。
+**Python 版和 C++ 首版都解出了全部 1,001 张图，其中 999 张图用 C++ 求解更快。** 两版找到的每个环都在原图上通过了独立验证。
 
-### 直接运行 Python
+| 实现 | 验证通过 | 单图耗时中位数 | 最慢单图 | 10 秒内解出 |
+|:---|---:|---:|---:|---:|
+| [Python + Numba CUDA · 当前版](../results/python.csv) | 1,001 / 1,001 | 332.553 毫秒 | 27.169 秒 | 973 张 |
+| [C++ + CUDA · v1.0.0](../results/all_runs.csv) | 1,001 / 1,001 | **17.832 毫秒** | **3.467 秒** | **1,001 张** |
 
-在仓库根目录使用 Python 3.12。将下面的路径换成自己的 FHCP 图目录。
+这两轮测试中，Python 版的单图耗时中位数约为 C++ 首版的 **18.65 倍**。两版都使用原始顶点编号和边顺序。Python 版由 5 个进程共享一张 GTX 1060，每图软时限为 90 秒。C++ 首版逐图处理。两版的搜索实现也有差异，耗时差距包含了这些因素的影响。
+
+## 运行 Python 版
+
+当前主分支的[求解器](../fhcp)、[GPU 内核](../fhcp/gpu.py)和[周期搜索内核](../fhcp/period_gpu.py)都用 Python 编写，无需编译 C++。如果你更看重求解速度，可以使用归档的 [C++ 首版源码](https://github.com/ShuraArmor/FHCP-1001/tree/v1.0.0/src)和[编译说明](https://github.com/ShuraArmor/FHCP-1001/blob/v1.0.0/docs/reproduction.md)。
+
+在仓库根目录使用 Python 3.12。将下面的路径换成存放 [FHCP 图文件](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/)的目录。
 
 ~~~powershell
 python -m pip install -r requirements-cuda.txt
@@ -12,9 +21,9 @@ python -m fhcp D:\FHCP --device cuda --out run.jsonl
 python tools/verify_python.py D:\FHCP run.jsonl
 ~~~
 
-没有 NVIDIA 显卡时，安装 `requirements.txt` 并使用 `--device cpu`。只验证这次保存的全部结果，可以直接运行 `python tools/verify_python.py D:\FHCP results/python.jsonl.xz`。
+没有 NVIDIA 显卡时，安装 `requirements.txt` 并使用 `--device cpu`。只想核对已保存的 Python 版结果，可以运行 `python tools/verify_python.py D:\FHCP results/python.jsonl.xz`。
 
-这轮全库测试由 5 个 Python 进程共享一张 GTX 1060，每图软预算 90 秒。单图耗时中位数 **0.333 秒**，最慢 **27.169 秒**。下面的历史耗时和论文对比都来自 C++ 版本。
+我们还在干净环境里打乱了题序、顶点编号、边和端点顺序。开启规范化后，Python 版再次通过了全部 [17 张难图](../results/python-scrambled17.csv)。
 
 ### 两版的逻辑差在哪
 
@@ -24,17 +33,17 @@ python tools/verify_python.py D:\FHCP run.jsonl
 
 ## C++ 首版成绩
 
-**1,001 个哈密顿环，全部通过验证，C++ 首版原序求解合计 94.55 秒。** 我们的[单图求解用时中位数](../results/all_runs.csv)是 **17.832 毫秒**。按[论文表 1](https://arxiv.org/pdf/2610.14780#page=6)公布的中位数算，StructHCP 用时 2.69 秒，约为我们的 **151 倍**，Cut-set CEGAR 用时 4.24 秒，约为我们的 **238 倍**。
+[C++ 首版](../results/all_runs.csv)按原序求解全部 1,001 张图，单图用时相加为 **94.55 秒**。按[论文表 1](https://arxiv.org/pdf/2610.14780#page=6)公布的中位数算，StructHCP 用时 2.69 秒，约为我们的 **151 倍**，Cut-set CEGAR 用时 4.24 秒，约为我们的 **238 倍**。
 
 我和 OpenAI Codex 一起做出了这个求解器，比 [2016 年竞赛冠军](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/)多解了 **16 张图**。上面的用时来自不同硬件上的独立实验，各自统计成功解出的图。
 
 [我与 AI 的研究手记](#我怎样和-ai-一起解完-1001-张图) · [验证与复现](reproduction.md) · [求解器审计](audit.md) · [算法原理](method.md) · [逐图记录](../results/all_runs.csv) · [English](../README.md)
 
-## 同一套 1,001 张图，谁解出了多少？
+### 同一套 1,001 张图，谁解出了多少？
 
 | 方法或成绩来源 | 解出 | 覆盖率 | 未解出 | 单图 10 秒内解出 | 成功用时中位数 |
 |:---|---:|---:|---:|---:|---:|
-| **[FHCP-1001 原序](../results/all_runs.csv)** | **1,001** | **100%** | **0** | **1,001** | **17.83 毫秒** |
+| **[FHCP-1001 · C++ v1.0.0](../results/all_runs.csv)** | **1,001** | **100%** | **0** | **1,001** | **17.83 毫秒** |
 | [2016 年竞赛冠军 Cohen 与 Coudert](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) | 985 | 98.4% | 16 | — | — |
 | [下列三种方法的解集并集](https://arxiv.org/pdf/2610.14780#page=6) | 984 | 98.3% | 17 | — | — |
 | [HCup · outside-mergecutset](https://arxiv.org/pdf/2610.14780#page=6) | 937 | 93.6% | 64 | — | — |
@@ -112,7 +121,7 @@ python tools/verify_python.py D:\FHCP run.jsonl
 
 后续实验把周期方向选择改成并行传播。在第 960 号图上，24 轮整图中位数由 64.89 毫秒降至 22.26 毫秒，五线程 CPU 实现同一规则为 23.12 毫秒。这组实验独立于前述全库成绩。
 
-从 [FHCP 官方网站](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) 获取图文件后，在仓库根目录执行以下命令即可用 Python 标准库核验存档，无需显卡。请将路径换成实际图目录。
+从 [FHCP 官方网站](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) 获取图文件后，在仓库根目录执行以下命令即可用 Python 标准库核验 C++ 历史实验存档，无需显卡。请将路径换成实际图目录。
 
 ~~~powershell
 python tools/verify.py D:\FHCP

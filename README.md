@@ -1,6 +1,19 @@
 # I guided AI to develop a solver that cracked all 1,001 FHCP graphs
 
-**The Python solver found [1,001 verified Hamiltonian cycles on 1,001 FHCP graphs](results/python.csv).** On a fresh install, all [17 hard cases](results/python-scrambled17.csv) passed again after shuffling and canonicalization.
+**Python and C++ both solved all 1,001 FHCP graphs. The original C++ solver was faster on 999 of them.** We checked every cycle against its input graph.
+
+| Implementation | Verified | Median per graph | Slowest graph | Solved within 10 s |
+|:---|---:|---:|---:|---:|
+| [Python + Numba CUDA · current](results/python.csv) | 1,001 / 1,001 | 332.553 ms | 27.169 s | 973 |
+| [C++ + CUDA · v1.0.0](results/all_runs.csv) | 1,001 / 1,001 | **17.832 ms** | **3.467 s** | **1,001** |
+
+The Python median was **18.65×** the C++ median. Both runs used the original graph labels and edge order. Five Python processes shared a GTX 1060 with a 90-second soft limit per graph. C++ processed one graph at a time. The measured gap reflects differences in search and scheduling as well as language.
+
+## Run the Python solver
+
+The [current source](fhcp) includes the [GPU kernels](fhcp/gpu.py) and [period search](fhcp/period_gpu.py) in Python. No C++ build is required. For the faster historical implementation, see the [v1.0.0 source](https://github.com/ShuraArmor/FHCP-1001/tree/v1.0.0/src) and [build instructions](https://github.com/ShuraArmor/FHCP-1001/blob/v1.0.0/docs/reproduction.md).
+
+Use Python 3.12 and point the commands below at the directory containing the [FHCP graphs](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/).
 
 ~~~sh
 python -m pip install -r requirements-cuda.txt
@@ -8,23 +21,23 @@ python -m fhcp /path/to/FHCP --device cuda --out run.jsonl
 python tools/verify_python.py /path/to/FHCP run.jsonl
 ~~~
 
-[Setup and CPU instructions](docs/reproduction.md) · [Python source](fhcp) · [Verify saved Python cycles](results/python.jsonl.xz) · [中文说明](docs/zh.md)
+For CPU only, install `requirements.txt` and use `--device cpu`. On a fresh install, the Python solver also passed all [17 hard cases](results/python-scrambled17.csv) after shuffling and canonicalization.
 
-Five Python processes shared a GTX 1060. With a soft budget of 90 seconds per graph, the median was **0.333 s** and the longest solve took **27.169 s**. The timings and comparisons below belong to the earlier C++ experiments.
+[Setup and timing details](docs/reproduction.md) · [How the solver chooses a method](fhcp/solver.py) · [Verify saved cycles](#verify-without-a-gpu) · [中文说明](docs/zh.md)
 
 ## Original C++ benchmark
 
-**The original C++ solver verified 1,001 cycles in 94.55 seconds of solver time** in the [v1.0.0 run](https://github.com/ShuraArmor/FHCP-1001/releases/tag/v1.0.0). Our [median solve time](results/all_runs.csv) was **17.832 ms**. The [published medians](https://arxiv.org/pdf/2610.14780#page=6) were roughly **151× ours** for StructHCP (2.69 s) and **238× ours** for Cut-set CEGAR (4.24 s).
+The [v1.0.0 run](https://github.com/ShuraArmor/FHCP-1001/releases/tag/v1.0.0) took **94.55 seconds of solver time** summed across all 1,001 graphs. The [published medians](https://arxiv.org/pdf/2610.14780#page=6) were roughly **151×** the C++ median for StructHCP (2.69 s) and **238×** for Cut-set CEGAR (4.24 s).
 
 I worked with OpenAI Codex to build FHCP-1001. We solved **16 more graphs** than the [2016 competition winners](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/). The timing ratios compare separate runs on different hardware, each over the graphs that method solved.
 
 [The AI collaboration](#how-i-worked-with-ai-to-solve-all-1001-graphs) · [Verify the cycles](#verify-without-a-gpu) · [Reproduce the runs](docs/reproduction.md) · [Algorithm](docs/method.md) · [Audit the solver](docs/audit.md) · [中文说明](docs/zh.md)
 
-## FHCP Challenge Set results for the original C++ release
+### FHCP Challenge Set results
 
 | FHCP Challenge Set | Solved / 1,001 | Coverage | Unsolved | Solved in ≤10 s each | Median per solve |
 |:---|---:|---:|---:|---:|---:|
-| **[FHCP-1001](results/all_runs.csv)** | **1,001** | **100%** | **0** | **1,001** | **17.83 ms** |
+| **[FHCP-1001 · C++ v1.0.0](results/all_runs.csv)** | **1,001** | **100%** | **0** | **1,001** | **17.83 ms** |
 | [2016 winning submission](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) · Cohen & Coudert | 985 | 98.4% | 16 | — | — |
 | [Union of the three solvers below](https://arxiv.org/pdf/2610.14780#page=6) | 984 | 98.3% | 17 | — | — |
 | [HCup](https://arxiv.org/pdf/2610.14780#page=6) · outside-mergecutset | 937 | 93.6% | 64 | — | — |
@@ -83,11 +96,19 @@ The [hybrid algorithm](docs/method.md) chooses routines from the graph structure
 
 Obtain the original graph1.hcp through graph1001.hcp files from the [Flinders Hamiltonian Cycle Project](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/). Pass the directory containing the files to Python 3.11 or later, with assertions enabled.
 
+To check the current Python results, run
+
+~~~sh
+python tools/verify_python.py /path/to/FHCP results/python.jsonl.xz
+~~~
+
+To check the original C++ runs and historical experiments, run
+
 ~~~sh
 python tools/verify.py /path/to/FHCP
 ~~~
 
-The verifier uses only the standard library. The native sources and build scripts are archived separately. The default check covers the data and cycles. [An optional check](docs/reproduction.md#historical-c-release) also verifies the archived sources against the original manifest. It checks input ordering, reverses the external relabeling, checks each vertex exactly once and checks all edges including closure. It also checks the experimental witnesses and the reduced switch certificate. The repository does not include the official input files or official answers. See [reproduction instructions](docs/reproduction.md) to run the solver.
+Both verifiers use only the standard library. The native sources and build scripts are archived separately. The historical verifier checks input ordering, reverses the external relabeling, checks each vertex exactly once and checks all edges including closure. It also checks the experimental witnesses and the reduced switch certificate. [An optional check](docs/reproduction.md#historical-c-release) verifies the archived sources against the original manifest. The repository does not include the official input files or official answers. See [reproduction instructions](docs/reproduction.md) to run the solver.
 
 ## What made the difference on the 17 graphs?
 
