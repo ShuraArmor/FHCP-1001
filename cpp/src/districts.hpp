@@ -150,6 +150,25 @@ struct Districts : SwitchNet {
         for (int e : b.edges)
             if (wires[e].edge < 0)
                 y.setlit(2 * idx[e], -1);
+
+        // A spanning cycle crosses every proper cut at least twice. For each
+        // omitted border wire, at least one of the others must be selected.
+        // Two-wire cuts reduce to unit decisions, including already locked wires.
+        if (areas.size() > 1) {
+            for (int omitted : b.border) {
+                V cross;
+                for (int e : b.border)
+                    if (e != omitted)
+                        cross.push_back(2 * idx[e]);
+                if (cross.size() > 1) {
+                    y.add(move(cross));
+                } else if (y.no(cross[0])) {
+                    return;
+                } else if (!y.yes(cross[0])) {
+                    y.setlit(cross[0], -1);
+                }
+            }
+        }
         V seen(f.n), q, cut, cc;
         auto require = [&](V &c) {
             int k = 0;
