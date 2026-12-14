@@ -1,6 +1,6 @@
 # AI 辅助开发的求解器，连续五轮解出 FHCP 全部 1,001 张图
 
-同一个 C++ / CUDA 程序在 Intel Core i7-8750H 和单张 GTX 1060 上连续五次跑完全套题，**每轮 1,001/1,001**。整轮用时中位数为 **123.99 秒**。[5,005 次求解](../results/repeats.tar.xz)返回的环全部通过独立验证。
+同一个 C++ / CUDA 程序在 Intel Core i7-8750H 和单张 GTX 1060 上连续五次跑完全套题，**每轮 1,001/1,001**。求解进程整轮用时中位数为 **123.99 秒**。[5,005 次求解](../results/repeats.tar.xz)返回的环全部通过独立验证。
 
 汇总用于解集比对的 18 份 C++ 和 Python 日志，两个版本在 715 张图上共找到 **[5,895 个不同于官方参考解的哈密顿环](../results/comparison.csv)**。其中 170 个来自 [StructHCP 论文表 5](https://arxiv.org/pdf/2610.14780#page=8) 中三种配置均未解出的 17 张图。
 
@@ -8,7 +8,7 @@
 
 ## 五轮复测
 
-[同一版本](https://github.com/ShuraArmor/FHCP-1001/tree/e924f234136b37c1a8f1a9f7263ffa155dfa599d)、相同的原始图序，每轮启动一个新进程。每张图的耗时包含内部重试。共 **5,004/5,005** 次求解在 10 秒内完成。
+[同一版本](https://github.com/ShuraArmor/FHCP-1001/tree/e924f234136b37c1a8f1a9f7263ffa155dfa599d)、相同的原始图序，每轮启动一个新进程。整轮计时包含 CUDA 初始化、读入打包数据和写出结果，打包和独立验环在计时外完成。每张图的耗时包含内部重试。共 **5,004/5,005** 次求解在 10 秒内完成。
 
 | 轮次 | 验证通过 | 整轮用时 | 单图中位数 | 单图最长用时 | 额外尝试次数 |
 |:--|--:|--:|--:|--:|--:|
@@ -24,15 +24,16 @@
 
 | 求解器或参赛成绩 | 解出 / 1,001 | 覆盖率 | 10 秒内解出 | 单图用时中位数 |
 |:--|--:|--:|--:|--:|
-| **[FHCP-1001 · C++ / CUDA · 18622fa](../results/native-auto.csv)** | **1,001** | **100%** | **1,001** | **23.078 毫秒** |
-| [FHCP-1001 · Python / Numba CUDA](../results/python-gh.csv) | 1,001 | 100% | 964 | 269.199 毫秒 |
+| **[C++ / CUDA · e924f23 · 五轮范围](../results/repeats.csv)** | **1,001** | **100%** | **1,000–1,001** | **21.293–30.744 毫秒** |
+| [FHCP-1001 · C++ / CUDA · 18622fa](../results/native-auto.csv) | 1,001 | 100% | 1,001 | 23.078 毫秒 |
+| [FHCP-1001 · Python / Numba CUDA · 18622fa](../results/python-gh.csv) | 1,001 | 100% | 964 | 269.199 毫秒 |
 | [2016 年竞赛冠军 Cohen 与 Coudert](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) | 985 | 98.4% | — | — |
 | [下列三种配置合并去重](https://arxiv.org/pdf/2610.14780#page=6) | 984 | 98.3% | — | — |
 | HCup · outside-mergecutset | 937 | 93.6% | — | — |
 | Cut-set CEGAR · all | 937 | 93.6% | 563 | 4.24 秒 |
 | StructHCP | 826 | 82.5% | 617 | 2.69 秒 |
 
-最后三行来自 [StructHCP 论文表 1](https://arxiv.org/pdf/2610.14780#page=6)，沿用论文的测试环境、时限和计时口径。中位数按各方法成功求解的图计算，横线表示该项未报告。
+首行给出五轮中每轮的 10 秒内完成数和单图中位数的范围。接下来两行是早期版本各一次完整测速。最后三行来自 [StructHCP 论文表 1](https://arxiv.org/pdf/2610.14780#page=6)，沿用论文的测试环境、时限和计时口径。中位数按各方法成功求解的图计算，横线表示该项未报告。
 
 在测速版本 [18622fa](https://github.com/ShuraArmor/FHCP-1001/tree/18622fa40a912987156b7257b1c4e40617dd8e35) 上，C++ 进程从启动到退出共用时 [107.130 秒](../results/native-auto.json)，包含 CUDA 初始化和结果输出。逐图求解时间合计 104.031 秒。[Python 原序测试](../results/python-gh.json)由五个进程共用一张显卡，整轮耗时 370.10 秒。[计时方法与历史版本](results.md#timing)
 
@@ -53,7 +54,15 @@
 
 ## 复核结果
 
-从 [FHCP 官网](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/)下载图和参考答案，分别解压到两个目录。[五轮复测的验证步骤](results.md#repeatability)单独列出。以下命令使用 Python 3.12 标准库。前两条验证两轮测速的结果，第三条验证旧版 Python 的全集重排记录，最后一条读取参考答案并核对去重统计。
+从 [FHCP 官网](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/)下载题集，解压后将 `D:\FHCP` 换成直接存放 `graph1.hcp` 至 `graph1001.hcp` 的目录。以下命令在仓库根目录运行，只需 Python 3.12 标准库。 [下载文件的 SHA-256](results.md#reproducing-the-numbers)
+
+~~~powershell
+python tools/verify_repeats.py D:\FHCP
+~~~
+
+这条命令核对文件哈希，逐条检查五轮全量和八轮压力测试中的环，并从日志重算[逐轮统计](../results/repeats.csv)。预期输出为全量 5,005 个环、压力测试 120 个环，五轮进程用时中位数 123.99 秒。[重新跑五轮](results.md#repeat-the-solves)会产生新的环和计时记录，具体路径和耗时可能变化。
+
+以下前三条命令验证早期的两次测速和一次重排测试。最后一条重算 18 份日志的去重统计，需要把官网的参考解另行解压到直接包含 `graph1.hcp.tou` 等文件的目录。
 
 ~~~powershell
 python tools/verify_python.py D:\FHCP results/native-auto.jsonl.xz --fhcp --check-archive
@@ -66,7 +75,7 @@ python tools/compare.py D:\FHCP D:\solutions
 
 在仓库根目录使用 Python 3.12 运行下列命令。将 `D:\FHCP` 换成存放 `graph1.hcp` 至 `graph1001.hcp` 的目录，每次使用新的输出文件名。想先试跑三张图，可以在任一求解命令末尾加上 `--ids 1 788 960`。
 
-**[C++ / CUDA 版](../cpp/README.md)** 的测试环境为 Windows、MinGW-w64 和 CUDA 11.8。
+**[C++ / CUDA 版](../cpp/README.md)** 使用 Windows、MinGW-w64 g++ 13.2 和 CUDA 11.8。成功时应看到 `1001/1001 verified`。搜索有时间限制，若出现 `unknown`，该轮应按实际通过数计。
 
 ~~~powershell
 .\cpp\build.ps1

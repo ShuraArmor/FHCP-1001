@@ -2,6 +2,15 @@
 
 All results refer to the [FHCP Challenge Set](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/). This dataset guided development. The shuffle tests use the same graphs under different labels. They measure sensitivity to presentation and do not establish generalization to unseen graph families.
 
+The [official download page](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) provides two 7z files. Use separate folders for graphs and reference tours. Only the alternative-cycle comparison needs the second file.
+
+| Archive | SHA-256 | Expected files after extraction |
+|---|---|---|
+| FHCPCS.7z | `2f86aaf525977d1e45f1270c06d8153f3d84d32bd391b4058764c3c85db04f79` | graph1.hcp through graph1001.hcp |
+| FHCPCS_sols.7z | `bf8d7259d43bec6b4ed8a4d42a8ec06e86e1fafd87bfcdee24d793d5572eda08` | graph1.hcp.tou through graph1001.hcp.tou |
+
+These hashes identify the downloaded files. The verifier checks the [uncompressed graph stream](../results/input_hash.txt) in the original vertex and edge order.
+
 ## Repeatability
 
 Build [e924f23](https://github.com/ShuraArmor/FHCP-1001/tree/e924f234136b37c1a8f1a9f7263ffa155dfa599d) used the same Windows machine, compiler flags and GTX 1060 as the single-run benchmark below. One clean build produced all five full-set logs and eight stress logs. The SHA-256 of the local executable was `7a303bf78a66e0ace2eef491fc17ce40f4cd440c9a916c39901493ae230290f4`. Each run launched a fresh native process, and the runner verified every cycle before starting the next process. The full runs used all 1,001 graphs in original order. The stress runs took place between full runs 3 and 4.
@@ -12,30 +21,21 @@ An earlier build (1bbd321) returned 58 of 60 tours in four runs of the 15-graph 
 
 ### Verify the archived replays
 
-Use Python 3.12 and a tar utility with XZ support. The [archive](../results/repeats.tar.xz) stores the original JSONL records and a separate process timing JSON for each run. Run these commands from the repository root. Set `$graphs` to the directory with the original .hcp files.
+The [archive](../results/repeats.tar.xz) stores JSONL tours and a process timing JSON for each run. From the repository root, use Python 3.12 with the directory containing the original .hcp files.
+
+~~~powershell
+python tools/verify_repeats.py D:\FHCP
+~~~
+
+The [verifier](../tools/verify_repeats.py) checks the graph digest and archive checksums, then reads each run without extracting files. It checks the expected graph order and every edge including closure, and compares the recomputed summaries with [repeats.csv](../results/repeats.csv). Process wall time comes from the recorded process timer. The sum of per-graph times measures a different interval.
+
+### Repeat the solves
+
+Follow the [native prerequisites](../cpp/README.md#build-and-run). Set `$graphs` to the folder containing the original .hcp files and choose a new output directory each time.
 
 ~~~powershell
 $graphs = 'D:\FHCP'
 $ids = 710,725,993,392,566,595,651,677,678,744,761,960,888,899,904
-$logs = 'out/replays'
-New-Item -ItemType Directory -Path $logs -ErrorAction Stop | Out-Null
-tar -xf results/repeats.tar.xz -C $logs
-if ($LASTEXITCODE) { throw "Archive extraction failed" }
-foreach ($i in 1..5) {
-    python tools/verify_python.py $graphs "$logs/full-$i.jsonl" --fhcp --check-archive
-    if ($LASTEXITCODE) { throw "Full run $i failed" }
-}
-foreach ($i in 1..8) {
-    python tools/verify_python.py $graphs "$logs/stress-$i.jsonl" --ids $ids
-    if ($LASTEXITCODE) { throw "Stress run $i failed" }
-}
-~~~
-
-### Repeat the solves
-
-Use the same `$graphs` and `$ids` as above with the [native prerequisites](../cpp/README.md#build-and-run). Choose a new output directory each time.
-
-~~~powershell
 .\cpp\build.ps1
 $out = 'out/fresh'
 foreach ($i in 1..5) {
@@ -71,7 +71,7 @@ Use `python tools/verify_python.py GRAPHS results/native-auto.jsonl.xz --fhcp --
 
 ## Counting alternatives
 
-Download the graph and solution archives using the two links on the [official FHCP page](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/). Extract them into separate folders. The reference archive FHCPCS_sols.7z used here had SHA-256 `bf8d7259d43bec6b4ed8a4d42a8ec06e86e1fafd87bfcdee24d793d5572eda08`.
+Use both extracted directories from the table above.
 
 ~~~sh
 python tools/compare.py /path/to/graphs /path/to/solutions

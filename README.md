@@ -1,6 +1,6 @@
 # Built with AI · All 1,001 FHCP graphs solved five times in a row
 
-The same C++ / CUDA executable solved **1,001/1,001 graphs in each of five runs** on an i7-8750H and a single GTX 1060. Median wall time per run was **123.99 seconds**. All [5,005 returned tours](results/repeats.tar.xz) passed independent verification.
+The same C++ / CUDA executable solved **1,001/1,001 graphs in each of five runs** on an i7-8750H and a single GTX 1060. Median wall time per native process was **123.99 seconds**. All [5,005 returned tours](results/repeats.tar.xz) passed independent verification.
 
 Across the 18 C++ and Python logs used for the tour comparison, the solvers found **[5,895 distinct alternatives to the official tours](results/comparison.csv)** on 715 graphs, including 170 on the 17 graphs left unsolved by all three configurations in [StructHCP, Table 5](https://arxiv.org/pdf/2610.14780#page=8).
 
@@ -8,7 +8,7 @@ Across the 18 C++ and Python logs used for the tour comparison, the solvers foun
 
 ## Five full runs
 
-Each run started a new process from the same build ([e924f23](https://github.com/ShuraArmor/FHCP-1001/tree/e924f234136b37c1a8f1a9f7263ffa155dfa599d)) and used the original graph order. Per-graph times include internal retries. **5,004 of 5,005** solves finished within 10 seconds.
+Each run started a new process from the same build ([e924f23](https://github.com/ShuraArmor/FHCP-1001/tree/e924f234136b37c1a8f1a9f7263ffa155dfa599d)) and used the original graph order. The clock includes CUDA initialization, reading packed input and writing raw tours. Packing and independent verification happen outside the timer. Per-graph times include internal retries. **5,004 of 5,005** solves finished within 10 seconds.
 
 | Run | Verified | Wall time | Median solve | Slowest solve | Extra attempts |
 |:--|--:|--:|--:|--:|--:|
@@ -24,15 +24,16 @@ Eight additional runs on 15 selected graphs verified **120/120** tours, includin
 
 | Solver or submission | Solved / 1,001 | Coverage | Within 10 s | Median solve |
 |:--|--:|--:|--:|--:|
-| **[FHCP-1001 · C++ / CUDA · 18622fa](results/native-auto.csv)** | **1,001** | **100%** | **1,001** | **23.078 ms** |
-| [FHCP-1001 · Python / Numba CUDA](results/python-gh.csv) | 1,001 | 100% | 964 | 269.199 ms |
+| **[C++ / CUDA · e924f23 · range over five runs](results/repeats.csv)** | **1,001** | **100%** | **1,000–1,001** | **21.293–30.744 ms** |
+| [FHCP-1001 · C++ / CUDA · 18622fa](results/native-auto.csv) | 1,001 | 100% | 1,001 | 23.078 ms |
+| [FHCP-1001 · Python / Numba CUDA · 18622fa](results/python-gh.csv) | 1,001 | 100% | 964 | 269.199 ms |
 | [2016 competition winners · Cohen & Coudert](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) | 985 | 98.4% | — | — |
 | [Union of the three configurations below](https://arxiv.org/pdf/2610.14780#page=6) | 984 | 98.3% | — | — |
 | HCup · outside-mergecutset | 937 | 93.6% | — | — |
 | Cut-set CEGAR · all | 937 | 93.6% | 563 | 4.24 s |
 | StructHCP | 826 | 82.5% | 617 | 2.69 s |
 
-The last three rows use the hardware, budgets and timing protocols reported in [StructHCP, Table 1](https://arxiv.org/pdf/2610.14780#page=6). Medians cover successful solves. A dash indicates an unreported metric.
+The first row shows the range of per-run counts and medians. The next two rows each report one earlier benchmark run. The last three rows use the hardware, budgets and timing protocols reported in [StructHCP, Table 1](https://arxiv.org/pdf/2610.14780#page=6). Medians cover successful solves. A dash indicates an unreported metric.
 
 At benchmark revision [18622fa](https://github.com/ShuraArmor/FHCP-1001/tree/18622fa40a912987156b7257b1c4e40617dd8e35), the C++ process ran for [107.130 s](results/native-auto.json) from launch to exit, including CUDA initialization and output. Individual solves totaled 104.031 s. Five Python workers sharing one GPU completed the [original run](results/python-gh.json) in 370.10 s. [Timing protocol and earlier builds](docs/results.md#timing)
 
@@ -53,7 +54,15 @@ The [official archive](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-
 
 ## Check the results
 
-Download the [FHCP graphs and solutions](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) into separate directories. To verify the five full runs, follow the [replay instructions](docs/results.md#repeatability). The first two commands below check the earlier benchmark runs. The third checks the previous shuffled Python run. Only the last command needs the official tours. These checks use Python 3.12 and the standard library.
+Download and extract the [FHCP Challenge Set](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/). Point the command at the folder containing `graph1.hcp` through `graph1001.hcp`. Run from the repository root with Python 3.12. All checks use only the standard library. [Download checksums](docs/results.md#reproducing-the-numbers)
+
+~~~sh
+python tools/verify_repeats.py /path/to/FHCP
+~~~
+
+This checks file hashes, validates every cycle and recomputes the [run summaries](results/repeats.csv). Expect 5,005 full-set cycles, 120 stress-test cycles and a recorded median wall time of 123.99 s. [Running the solver five times](docs/results.md#repeat-the-solves) produces fresh logs. The tours and elapsed times can vary.
+
+The first three commands below verify the two earlier benchmarks and the shuffled Python run. The last recomputes the 18-log comparison using the official solutions from the same website. Extract them separately and point it at the folder containing `graph1.hcp.tou` through `graph1001.hcp.tou`.
 
 ~~~sh
 python tools/verify_python.py /path/to/FHCP results/native-auto.jsonl.xz --fhcp --check-archive
@@ -66,7 +75,7 @@ python tools/compare.py /path/to/FHCP /path/to/solutions
 
 Run from the repository root with Python 3.12. Point the commands at the folder containing `graph1.hcp` through `graph1001.hcp`. Use a new output filename for each run. To try three graphs first, add `--ids 1 788 960` to either solver command.
 
-**[C++ / CUDA](cpp/README.md)** on Windows with MinGW-w64 and CUDA 11.8
+**[C++ / CUDA](cpp/README.md)** on Windows with MinGW-w64 g++ 13.2 and CUDA 11.8. A successful full run prints `1001/1001 verified`. Search is time-limited. Count any `unknown` result as unsolved for that run.
 
 ~~~powershell
 .\cpp\build.ps1

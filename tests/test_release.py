@@ -33,6 +33,13 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn(f"{native['native_process_wall_seconds']:.3f}", text)
             self.assertIn(f"{python['worker_wall_seconds']:.2f}", text)
             self.assertIn(f"{quick:,}", text)
+            (summary,) = [
+                line for line in text.splitlines() if line.startswith("|") and "repeats.csv" in line
+            ]
+            counts = [int(row["within_10s"]) for row in runs]
+            medians = [float(row["median_ms"]) for row in runs]
+            self.assertIn(f"{min(counts):,}–{max(counts):,}", summary)
+            self.assertIn(f"{min(medians):.3f}–{max(medians):.3f}", summary)
             for i, row in enumerate(runs, 1):
                 (line,) = [s for s in text.splitlines() if s.startswith(f"| {i} |")]
                 fields = [v.strip().split()[0] for v in line.strip("|").split("|")]
@@ -85,7 +92,19 @@ class ReleaseTests(unittest.TestCase):
                     periods[run] = plans
                 if run in ("native-auto", "python-gh"):
                     times = [float(r["seconds"]) for r in table]
+                    hard = {f"graph{i}.hcp" for i in hard_graphs()}
+                    subset = [float(r["seconds"]) for r in table if r["file"] in hard]
+                    self.assertEqual(len(subset), 17)
+                    details = (ROOT / "docs/results.md").read_text(encoding="utf8")
+                    self.assertIn(f"{sum(subset):.2f}", details)
                     for doc in docs:
+                        paragraph = doc.split(
+                            "## 17 " if "## 17 " in doc else "## Performance on the 17 ", 1
+                        )[1].split("##", 1)[0]
+                        self.assertIn(f"{median(subset):.3f}", paragraph)
+                        if run == "native-auto":
+                            self.assertIn(f"{max(subset):.3f}", paragraph)
+                            self.assertIn(f"{sum(times):.3f}", doc)
                         (line,) = [
                             s for s in doc.splitlines() if s.startswith("|") and f"{run}.csv" in s
                         ]
@@ -120,6 +139,7 @@ class ReleaseTests(unittest.TestCase):
         hard = hard_graphs()
         self.assertEqual(len(hard), 17)
         self.assertEqual({r["graph"] for r in table if int(r["hard17"])}, hard)
+        self.assertGreaterEqual(min(int(r["combined"]) for r in table if r["graph"] in hard), 2)
 
         def totals(key):
             counts = [int(row[key]) for row in table]
