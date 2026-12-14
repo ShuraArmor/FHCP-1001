@@ -39,6 +39,10 @@ def main():
     if not 0 < args.seconds < float("inf"):
         p.error("Provide a positive, finite budget")
     folder = args.input
+    if args.ids and len(set(args.ids)) != len(args.ids):
+        p.error("Duplicate graph IDs")
+    if args.ids and not folder.is_dir():
+        p.error("--ids requires an input directory")
     files = [folder]
     if folder.is_dir():
         files = (
@@ -50,7 +54,16 @@ def main():
         p.error("No .hcp files found")
     if args.scramble is not None:
         random.Random(args.scramble).shuffle(files)
-    if args.out and args.out.resolve() in {file.resolve() for file in files}:
+    if args.out and (
+        args.out.suffix.lower() == ".hcp"
+        or args.out.resolve() in {file.resolve() for file in files}
+    ):
+        p.error("Choose a result path separate from the input graphs")
+    if (
+        args.out
+        and args.out.exists()
+        and any(file.exists() and args.out.samefile(file) for file in files)
+    ):
         p.error("Output would overwrite input")
     warnings.filterwarnings("ignore", message=".*Grid size .*low occupancy.*")
     engine = Solver(args.device)

@@ -17,13 +17,44 @@ For CPU use `requirements.txt` and `--device cpu`. The CUDA configuration was te
 ~~~powershell
 python -m fhcp D:\FHCP --device cuda --seconds 90 --out run.jsonl
 python tools/verify_python.py D:\FHCP run.jsonl
-python tools/verify_python.py D:\FHCP results/auto-periods.jsonl.xz --csv verified.csv
+python tools/verify_python.py D:\FHCP results/auto-periods.jsonl.xz --fhcp --check-archive --csv verified.csv
 python -m unittest discover -s tests
 ~~~
 
 A file path solves a single graph. A directory processes all .hcp files unless `--ids` selects a subset. Output contains one JSON record per graph. A cycle lists one-based vertices once, with the closing edge implicit. The Python API uses zero-based indices. An unknown result means search ended without a witness. The CLI exits with status 1 if any graph remains unknown.
 
 `--scramble SEED` permutes input order, vertex names, edge order and endpoint orientation. `--canonical` then normalizes vertex and edge order with igraph. Both maps are inverted before validation. The verifier independently reads the original graph files. It rejects duplicate records, missing graphs, repeated vertices, invalid edges and missing closure.
+
+## Five-process replay
+
+From the repository root, choose a different output directory for each run. The single-process command above uses a different schedule.
+
+~~~powershell
+python tools/benchmark.py D:\FHCP --out out/original
+python tools/benchmark.py D:\FHCP --out out/shuffled --scramble 20261214
+~~~
+
+The script starts five CUDA processes with OpenBLAS limited to one thread per process. Each worker takes one residue class modulo five, in descending graph ID order. The shuffled command also shuffles each worker's list, permutes each input and enables canonicalization. The worker budget is 90 seconds per graph. A new output directory contains worker JSONL files, console logs, run metadata and a CSV after verification. An unknown result or a failed worker makes the benchmark exit nonzero. Inspect the logs before retrying. A new run always starts from scratch.
+
+The **worker wall time** in `run.json` runs from launching workers through waiting for the last exit. It includes startup, input and output, and the CLI's own tour checks. The separate archive verification happens afterward. The **per-graph solver time** excludes file I/O, solver construction, input scrambling, undoing the test permutation and the final tour check. It includes canonicalization and its inverse when enabled. A soft deadline can be exceeded between checks.
+
+| Run | Verified / unknown / missing | Worker wall time | Logged cycles |
+|---|---:|---:|---|
+| [Original-order repeat](../results/replay.json) | 1,001 / 0 / 0 | 241.98 s | [JSONL](../results/replay.jsonl.xz) |
+| [Shuffled, interrupted](../results/shuffled-1.json) | 945 / 3 / 53 | 301.92 s | [JSONL](../results/shuffled-1.jsonl.xz) |
+| [Shuffled, full rerun](../results/shuffled-2.json) | 998 / 3 / 0 | 386.14 s | [JSONL](../results/shuffled-2.jsonl.xz) |
+
+Both shuffled runs reached the soft deadline on graphs 662, 835 and 978. In the first run, worker 0 exited with Windows status 3221225477 during a PySAT MiniSat call after writing 147 records. Graph 485 was next in the sequence and solved separately. Its isolated result is excluded. The cause of the interruption remains unresolved. Both stress archives retain every emitted record. The verifier's partial-run reporting was added after these workers launched and was applied to their saved logs.
+
+~~~powershell
+python tools/verify_python.py D:\FHCP results/replay.jsonl.xz --fhcp --check-archive
+python tools/verify_python.py D:\FHCP results/shuffled-1.jsonl.xz --fhcp --allow-incomplete
+python tools/verify_python.py D:\FHCP results/shuffled-2.jsonl.xz --fhcp --allow-incomplete
+~~~
+
+Strict verification requires one valid tour per requested graph. `--allow-incomplete` separately reports missing rows and explicit unknowns with a null cycle. It checks every claimed tour and computes timing statistics for solved graphs only. Duplicate IDs, duplicate records and invalid timing values are rejected in both modes. Use a new filename for `--csv`.
+
+`--fhcp` compares the full ordered graph stream with [the original input digest](../results/input_hash.txt). `--check-archive` compares the bundled Python results to [the checksum list](../results/python.sha256). These checks detect file changes relative to the recorded digests. The verifier reads recorded times and cannot independently establish how long the original process ran.
 
 ## Automatic period discovery
 
@@ -39,7 +70,7 @@ The optional `periods` field records each plan's region count, `p_length`, `b_re
 
 ## Recorded Python runs
 
-The [automatic-period run](../results/auto-periods.csv) and the [earlier fixed-period run](../results/python.csv) each used five independent processes sharing one GPU. Each process received graph IDs in descending order with the same remainder modulo five. Each graph was submitted once with a 90-second soft deadline. The reported times include preprocessing, JIT work inside the solve, search, transfers and reconstruction. They exclude file I/O, engine construction and final verification. Timing checks occur between operations, so this is a soft limit. Simultaneous runs contend for the same hardware. The sum of these times is not wall time.
+The [previously published automatic-period run](../results/auto-periods.csv) and the [earlier fixed-period run](../results/python.csv) each used five independent processes sharing one GPU. Each process received graph IDs in descending order with the same remainder modulo five. Each graph was submitted once with a 90-second soft deadline. The reported times include preprocessing, JIT work inside the solve, search, transfers and reconstruction. They exclude file I/O, engine construction and final verification. Timing checks occur between operations, so this is a soft limit. Simultaneous runs contend for the same hardware. The sum of these times is not wall time.
 
 In the automatic-period run, the 18 networks solved with period discovery had 70 regions (10 graphs), 140 regions (7 graphs) or 210 regions (1 graph). All returned the same pair. An earlier attempt stopped in one worker without a diagnostic. That worker's 201 graphs passed on retry. The archive contains a fresh five-process run from start to finish.
 

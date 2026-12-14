@@ -1,25 +1,47 @@
-# I guided AI to develop a solver that cracked all 1,001 FHCP graphs
+# I guided AI to solve all 1,001 FHCP graphs
 
-**Python and C++ both solved all 1,001 FHCP graphs. The original C++ solver was faster on 997 of them.** We checked every cycle against its input graph.
+**We found a Hamiltonian cycle in every one of the 1,001 original FHCP graphs.** That’s 16 more than the winning submission in 2016. You can check all 1,001 cycles against the original graphs with Python and no GPU. A separate [shuffled run](#python-with-automatic-periods) verified 998/1,001.
 
-| Implementation | Verified | Median per graph | Slowest graph | Solved within 10 s |
+[中文说明](docs/zh.md) · [Check the cycles](#verify-without-a-gpu) · [Run the solver](#run-the-python-solver) · [How it started](#how-i-worked-with-ai-to-solve-all-1001-graphs)
+
+## How many graphs did each method solve?
+
+| Implementation or submission | Solved / 1,001 | Coverage | Within 10 s | Median per solve |
 |:---|---:|---:|---:|---:|
-| [Python + Numba CUDA · automatic periods](results/auto-periods.csv) | 1,001 / 1,001 | 167.272 ms | 41.740 s | 985 |
-| [C++ + CUDA · v1.0.0](results/all_runs.csv) | 1,001 / 1,001 | **17.832 ms** | **3.467 s** | **1,001** |
+| **[FHCP-1001 · Python + Numba CUDA, current](results/auto-periods.csv)** | **1,001** | **100%** | **985** | **167.272 ms** |
+| [FHCP-1001 · C++ + CUDA, v1.0.0](results/all_runs.csv) | 1,001 | 100% | 1,001 | 17.832 ms |
+| [2016 winners · Cohen & Coudert](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) | 985 | 98.4% | — | — |
+| [Union of the next three configurations](https://arxiv.org/pdf/2610.14780#page=6) | 984 | 98.3% | — | — |
+| [HCup · outside-mergecutset](https://arxiv.org/pdf/2610.14780#page=6) | 937 | 93.6% | — | — |
+| [Cut-set CEGAR · all](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.SAT.2025.24) | 937 | 93.6% | 563 | 4.24 s |
+| [StructHCP](https://arxiv.org/abs/2610.14780) | 826 | 82.5% | 617 | 2.69 s |
 
-The Python median was **9.38×** the C++ median. Both runs used the original graph labels and edge order. Five Python processes shared a GTX 1060 with a 90-second soft limit per graph. C++ processed one graph at a time. The measured gap reflects differences in search and scheduling as well as language.
+[StructHCP, Table 1](https://arxiv.org/pdf/2610.14780#page=6) supplies the last three rows, including the timing data. The union counts each graph once. A dash indicates a missing or inapplicable statistic. Each median covers that method’s successful solves. Hardware, time limits and timing protocols differ, so the table cannot establish a head-to-head speedup.
+
+## What happened on the 17 graphs all three missed?
+
+The [17 graph IDs](evidence/StructHCP-table5-17.csv) come from [Table 5](https://arxiv.org/pdf/2610.14780#page=8). These figures use the same original-order runs as the first two rows above.
+
+| Version | Verified | Within 10 s | Median | Slowest | Sum of times |
+|:---|---:|---:|---:|---:|---:|
+| Python, current | 17/17 | 15 | 8.235 s | 17.839 s (#998) | 135.33 s |
+| C++ v1.0.0 | 17/17 | 17 | 0.822 s | 2.526 s (#788) | 20.21 s |
+
+Across **all 1,001 graphs**, the slowest Python solve took **41.740 s** (#810). For C++ it was **3.467 s** (#1001). C++ was faster on 997 graphs. Its solver times added up to **94.55 s**. The corresponding Python sum was **885.01 s**.
+
+Both runs used the original vertex labels and edge order on an i7-8750H with a GTX 1060 6 GB. Five Python processes shared the GPU with a 90-second soft limit per graph. C++ handled one graph at a time. The implementations also differ in search and scheduling. Individual solver times overlap in the Python run, so their sum exceeds elapsed time. File I/O, engine setup and separate verification are excluded. [Timing details](docs/reproduction.md#recorded-python-runs)
 
 ## Where did 10 and 14 come from?
 
 The early solver used two fixed numbers. The [Python solver](fhcp/periods.py) now derives them from the graph. It looks for two ways to move between regions. In one, all loops have the same length. In the other, all starting states must return together. The solver tests lengths up to 16 on CPU or CUDA.
 
-On [18 graphs](results/auto-periods.csv), including 8 of the 17 hard cases, it found **10 and 14** and used them to build a tour. [CPU and CUDA agreed](docs/reproduction.md#checking-the-18-periodic-cases) on all 18 pairs, including after shuffling and canonicalizing the GPU inputs. The other 9 hard cases used `transit`. On [small graphs we constructed](tests/test_periods.py), the same code found **(3, 3), (3, 9), (4, 12) and (5, 15)**. We checked each pair by trying every orientation.
+On [18 graphs](results/auto-periods.csv), including 8 of the 17 hard cases, it found **10 and 14** and used them to build a tour. [CPU and CUDA agreed](docs/reproduction.md#checking-the-18-periodic-cases) on all 18 pairs, including after shuffling and canonicalizing the GPU inputs. The other 9 hard cases used `transit`. On [small graphs we constructed](tests/test_periods.py), the same code found **(3, 3), (3, 9), (4, 12) and (5, 15)**. We checked each pair by trying every orientation on those small graphs.
 
 ## Run the Python solver
 
 The [current source](fhcp) includes the [GPU kernels](fhcp/gpu.py) and [period search](fhcp/period_gpu.py) in Python. No C++ build is required. For the faster historical implementation, see the [v1.0.0 source](https://github.com/ShuraArmor/FHCP-1001/tree/v1.0.0/src) and [build instructions](https://github.com/ShuraArmor/FHCP-1001/blob/v1.0.0/docs/reproduction.md).
 
-Use Python 3.12 and point the commands below at the directory containing the [FHCP graphs](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/).
+For a single-process run, use Python 3.12 and point the commands below at the directory containing the [FHCP graphs](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/).
 
 ~~~sh
 python -m pip install -r requirements-cuda.txt
@@ -27,32 +49,17 @@ python -m fhcp /path/to/FHCP --device cuda --out run.jsonl
 python tools/verify_python.py /path/to/FHCP run.jsonl
 ~~~
 
+To repeat the five-process CUDA measurement, use a fresh output directory. The script checks the input digest and verifies the cycles after the workers finish.
+
+~~~sh
+python tools/benchmark.py /path/to/FHCP --out out/benchmark
+~~~
+
+[One repeat](results/replay.csv) verified 1,001/1,001 with a median of 197.671 ms, a maximum of 28.240 s and 982 solves within 10 s. [Worker wall time](results/replay.json) was **241.98 s**. Individual solver times summed to 988.10 s. The table above retains the previously published automatic-period run.
+
 For CPU only, install `requirements.txt` and use `--device cpu`. On a fresh install, the earlier fixed-period Python solver also passed all [17 hard cases](results/python-scrambled17.csv) after shuffling and canonicalization.
 
 [Setup and timing details](docs/reproduction.md) · [How the solver chooses a method](fhcp/solver.py) · [Verify saved cycles](#verify-without-a-gpu) · [中文说明](docs/zh.md)
-
-## Original C++ benchmark
-
-The [v1.0.0 run](https://github.com/ShuraArmor/FHCP-1001/releases/tag/v1.0.0) took **94.55 seconds of solver time** summed across all 1,001 graphs. The [published medians](https://arxiv.org/pdf/2610.14780#page=6) were roughly **151×** the C++ median for StructHCP (2.69 s) and **238×** for Cut-set CEGAR (4.24 s).
-
-I worked with OpenAI Codex to build FHCP-1001. We solved **16 more graphs** than the [2016 competition winners](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/). The timing ratios compare separate runs on different hardware, each over the graphs that method solved.
-
-[The AI collaboration](#how-i-worked-with-ai-to-solve-all-1001-graphs) · [Verify the cycles](#verify-without-a-gpu) · [Reproduce the runs](docs/reproduction.md) · [Algorithm](docs/method.md) · [Audit the solver](docs/audit.md) · [中文说明](docs/zh.md)
-
-### FHCP Challenge Set results
-
-| FHCP Challenge Set | Solved / 1,001 | Coverage | Unsolved | Solved in ≤10 s each | Median per solve |
-|:---|---:|---:|---:|---:|---:|
-| **[FHCP-1001 · C++ v1.0.0](results/all_runs.csv)** | **1,001** | **100%** | **0** | **1,001** | **17.83 ms** |
-| [2016 winning submission](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) · Cohen & Coudert | 985 | 98.4% | 16 | — | — |
-| [Union of the three solvers below](https://arxiv.org/pdf/2610.14780#page=6) | 984 | 98.3% | 17 | — | — |
-| [HCup](https://arxiv.org/pdf/2610.14780#page=6) · outside-mergecutset | 937 | 93.6% | 64 | — | — |
-| [Cut-set CEGAR](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.SAT.2025.24) · all | 937 | 93.6% | 64 | 563 | 4.24 s |
-| [StructHCP](https://arxiv.org/abs/2610.14780) | 826 | 82.5% | 175 | 617 | 2.69 s |
-
-The [17 graphs](evidence/StructHCP-table5-17.csv) that all three solvers missed took FHCP-1001 **20.21 seconds combined**. The slowest took 2.53 seconds.
-
-The [StructHCP paper](https://arxiv.org/pdf/2610.14780#page=6) reports the three configurations and counts each graph once in their union. Of the two methods with timing data in Table 1, StructHCP had the lower median. Dashes mark unavailable or inapplicable figures.
 
 ## How I worked with AI to solve all 1,001 graphs
 
@@ -75,6 +82,21 @@ Once we had [1,001 verified cycles](results/all_runs.csv), I asked Codex to test
 The released solver also relies on explicit search, conflict learning and rules tuned to FHCP. My original question remains open. Can we design dynamics that settle into a single cycle on their own, then steer them toward a different one with the turn of a dial?
 
 ## What happens when the inputs change?
+
+### Python with automatic periods
+
+We shuffled the order in each batch, relabeled vertices, reordered edges and flipped endpoints. We then canonicalized each graph and mapped every returned cycle back to the original labels. Both runs used seed 20261214 and a 90-second soft limit per graph.
+
+| Run | Verified cycles | Unknown | Missing records |
+|:---|---:|---:|---:|
+| [First run, interrupted](results/shuffled-1.csv) | 945 | 3 | 53 |
+| [Full rerun, same seed](results/shuffled-2.csv) | 998 | 3 | 0 |
+
+Both runs reached the time limit on graphs **662, 835 and 978**. In the first run, one worker stopped inside a PySAT MiniSat call. The 53 missing records include the graph in progress. We kept the two runs separate. [Commands and archived tours](docs/reproduction.md#five-process-replay)
+
+### Historical C++ experiments
+
+The following stress tests have timing and verification reports. Only the two v1.0.0 archives linked as `.xz` below include every tour for independent replay.
 
 **The updated C++ solver verified 1,001/1,001 on the exact permutation where v1.0.0 scored 997/1,001.** The [default run](evidence/isomorphism/native/report.csv) solved every graph on its first attempt in 84.75 s combined, with a maximum of 2.588 s. With `--canonical`, the original graphs and two independently shuffled sets produced the same 1,001 input hashes after alignment. Each set was solved separately. The historical shuffle took **117.08 s** including normalization and inverse mapping, with a maximum of **3.039 s**. A second shuffle took **121.87 s**. See the [new results, source changes and commands](docs/isomorphism.md).
 
@@ -105,8 +127,10 @@ Obtain the original graph1.hcp through graph1001.hcp files from the [Flinders Ha
 To check the current Python results, run
 
 ~~~sh
-python tools/verify_python.py /path/to/FHCP results/auto-periods.jsonl.xz
+python tools/verify_python.py /path/to/FHCP results/auto-periods.jsonl.xz --fhcp --check-archive
 ~~~
+
+This checks the input order, bundled Python checksums and every cycle in the selected log. Times are read from that log. Only a fresh run measures elapsed time on your machine.
 
 To check the original C++ runs and historical experiments, run
 
@@ -118,7 +142,7 @@ Both verifiers use only the standard library. The native sources and build scrip
 
 ## What made the difference on the 17 graphs?
 
-We used a separate shuffle of these 17 inputs and tested the same ordered edges in each arm. The [full policy](evidence/priority/paired_verified.csv) solved all 17 in **18.25 seconds combined**. Weakening connectivity feedback, suppressing cycle merging and replacing periodic grouping with generic Boolean search left **zero** solved within the target.
+This [C++ comparison](evidence/priority/plan.md) used a separate shuffle of these 17 inputs and the same ordered edges in each arm. The [full policy](evidence/priority/paired_verified.csv) solved all 17 in **18.25 seconds combined**. Weakening connectivity feedback, suppressing cycle merging and replacing periodic grouping with generic Boolean search left **zero** solved within the target.
 
 | Same 17 inputs | Solved | Time target per graph | Median elapsed per attempt |
 |:---|---:|---:|---:|

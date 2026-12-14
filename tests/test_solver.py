@@ -131,8 +131,10 @@ class GraphTests(unittest.TestCase):
             p.write_text(p.read_text().replace("1 3", "1 4"))
             check(p, [1, 2, 3, 4])
             log = p.parent / "results.jsonl"
-            log.write_text('{"file":"graph1.hcp","cycle":[1,2,3,4],"status":"solved"}\n' * 2)
-            with self.assertRaises(ValueError):
+            log.write_text(
+                '{"file":"graph1.hcp","cycle":[1,2,3,4],"status":"solved","seconds":0.1}\n' * 2
+            )
+            with self.assertRaisesRegex(ValueError, "Duplicate"):
                 verify(p.parent, [log], {p.name})
 
 
