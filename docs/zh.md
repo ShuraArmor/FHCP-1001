@@ -24,3 +24,6 @@ python tools/verify.py D:\FHCP
 [英文主页](../README.md) · [算法原理](method.md) · [完整复现步骤](reproduction.md) · [GPU 实验](../experiments/gpu/README.md)
 
 本次公开暂未指定开源许可证。
+
+
+验证脚本会自动还原六份原始日志并校验 SHA-256。如需导出逐点路径，请用 `python tools/tours.py D:\FHCP out/restored`，将图目录换成实际路径，并指定空的输出目录。

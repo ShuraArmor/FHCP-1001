@@ -1,3 +1,5 @@
 # Preserve byte-exact copies of the archived sources, logs and hash inputs.
 * -text
 *.gz binary
+
+*.xz binary

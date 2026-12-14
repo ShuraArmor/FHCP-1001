@@ -11,3 +11,7 @@ out/
 *.par
 *.tour
 .DS_Store
+
+/results/*.txt.gz
+/experiments/gpu/*.txt.gz
+/evidence/priority/paired.txt

@@ -11,6 +11,12 @@ python tools/verify.py $G
 
 This reads the two compressed full-run logs in results, compares the input hashes, timings, attempts and branch labels with the full-set archive, then checks each closed tour. It also validates all experimental GPU runs and the archived policy comparison, including controls and reduced certificates, in a temporary directory. It checks supplied transition tables. Regenerating tables from graphs is a separate step below.
 
+The six .xz files in results encode the original tour logs losslessly. After XZ decompression each file begins with the SHA-256 digest of the raw log, followed by record headers including the starting vertex. At each fork, the next byte gives the zero-based rank among unvisited neighbors sorted by original vertex label. Rank 255 is an escape followed by four little-endian bytes. Forced moves cost no bytes. The decoder restores any external relabeling and checks each digest. It does not call the solver. To export the six raw logs permanently, use a fresh output directory.
+
+~~~powershell
+python tools/tours.py $G out/restored
+~~~
+
 Each raw complete log line has eight fields followed by the zero-based tour. The fields are graph number, branch, milliseconds, attempts, two reserved fields, imported conflicts and a branch-specific work counter. The closing edge is implicit. The complete_perm log uses externally permuted vertex labels. The verifier reverses that permutation. The two orbit columns in results/all_runs.csv come from earlier single-attempt experiments. Only the two complete runs have full-set witnesses here.
 
 ## Build and run

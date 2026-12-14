@@ -15,7 +15,7 @@ The central idea is to recover how a region can be traversed and to search over 
 
 Both runs used the [complete hybrid solver](src/complete.cpp) on an Intel Core i7-8750H with a GeForce GTX 1060 6 GB. Timings start with each graph in memory and include preprocessing, any device execution and transfers, search, retries and reconstruction. They exclude one-time initialization, disk I/O and independent verification. The original run needed no retries. Graph 592 needed a second attempt in the shuffled run. These are observations from development on this benchmark. Other runs can differ.
 
-The [original](results/complete1.txt.gz) and [reordered](results/complete_perm.txt.gz) logs contain the actual tours. The separate GPU prototype below was developed later. It did not produce these full-set times.
+The [original](results/complete1.xz) and [reordered](results/complete_perm.xz) archives store every tour as choices among unvisited neighbors. The verifier reconstructs the raw logs from the supplied graphs and checks their SHA-256 digests before validating the cycles. The separate GPU prototype below was developed later. It did not produce these full-set times.
 
 ## Verify without a GPU
 

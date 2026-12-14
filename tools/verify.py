@@ -1,5 +1,6 @@
 """Verify all saved runs with Python only. Does not build or call a solver."""
-import csv, gzip, hashlib, json, random, re, statistics, struct, subprocess, sys, tempfile, shutil
+from tours import unpack
+import csv, hashlib, json, random, re, statistics, struct, subprocess, sys, tempfile, shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,13 +20,13 @@ def validate(n, edges, q):
     assert len(q) == n and set(q) == set(range(n)), 'missing or repeated vertices'
     assert all(min(u,v)*n + max(u,v) in edges for u,v in zip(q,q[1:]+q[:1])), 'missing edge'
 
-def archive():
+def archive(logs):
     data = ROOT/'results'
     names = ['complete1', 'complete_perm']
     rng = random.Random(20261213)
     hashes = [hashlib.sha256(), hashlib.sha256()]
     times = [[], []]
-    with gzip.open(data/'complete1.txt.gz', 'rt') as a, gzip.open(data/'complete_perm.txt.gz', 'rt') as b, (data/'all_runs.csv').open() as f:
+    with (logs/'results/complete1.txt').open() as a, (logs/'results/complete_perm.txt').open() as b, (data/'all_runs.csv').open() as f:
         rows = csv.DictReader(f)
         for i in range(1,1002):
             r = next(rows)
@@ -56,7 +57,7 @@ def archive():
     for name,t in zip(names,times):
         print(name,len(t),'valid cycles, sum (s)',round(sum(t)/1000,5),'median (ms)',statistics.median(t),'maximum (ms)',max(t), flush=True)
 
-def gpu():
+def gpu(logs):
     base = ROOT/'experiments'/'gpu'
     ids = {int(r['graph']) for r in csv.DictReader((ROOT/'evidence/StructHCP-table5-17.csv').open())}
     graphs = {}
@@ -66,7 +67,7 @@ def gpu():
     for name,modes,subset,reps in [('repeat',[0,3,4,5,6],[960],24),('all',[0,5],ids,1),('crosscheck',[5],ids,1)]:
         expected = {(i,j,m) for i in subset for j in range(reps) for m in modes}
         elapsed = {m:[] for m in modes}
-        with gzip.open(base/(name+'.txt.gz'),'rt') as f, (base/(name+'.csv')).open() as data:
+        with (logs/'experiments/gpu'/(name+'.txt')).open() as f, (base/(name+'.csv')).open() as data:
             for row in csv.DictReader(data):
                 i,j,m,*q = map(int,next(f).split())
                 assert (i,j,m)==tuple(int(row[x]) for x in ['id','rep','mode'])
@@ -76,12 +77,13 @@ def gpu():
             assert not expected and not f.read()
         print(name,'all valid, median ms by mode', {m:round(statistics.median(v),3) for m,v in elapsed.items()})
 
-def experiments():
+def experiments(logs):
     # Run the archived analysis in a scratch directory. No raw graphs are distributed.
     with tempfile.TemporaryDirectory() as root:
         dest=Path(root)/'evidence'
         shutil.copytree(ROOT/'evidence',dest)
         p=dest/'priority'
+        shutil.copyfile(logs/'evidence/priority/paired.txt', p/'paired.txt')
         sys.path.insert(0,str(p))
         from prepare import cases
         with (p/'pair.bin').open('wb') as g:
@@ -94,6 +96,11 @@ def experiments():
         assert list(csv.DictReader((p/'paired_verified.csv').open()))==list(csv.DictReader((ROOT/'evidence/priority/paired_verified.csv').open()))
 
 if __name__=='__main__':
-    archive()
-    gpu()
-    experiments()
+    with tempfile.TemporaryDirectory() as temp:
+        logs = Path(temp)
+        print('Restoring six witness logs from the supplied graphs...', flush=True)
+        unpack(GRAPH_DIR, logs)
+        print('All six SHA-256 digests match.', flush=True)
+        archive(logs)
+        gpu(logs)
+        experiments(logs)
