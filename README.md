@@ -1,6 +1,6 @@
 # I guided AI to solve all 1,001 FHCP graphs
 
-**We found a Hamiltonian cycle in every one of the 1,001 original FHCP graphs.** That’s 16 more than the winning submission in 2016. You can check all 1,001 cycles against the original graphs with Python and no GPU. A separate [shuffled run](#python-with-automatic-periods) verified 998/1,001.
+**We found a Hamiltonian cycle in every one of the 1,001 original FHCP graphs.** That’s 16 more than the winning submission in 2016. You can check all 1,001 cycles against the original graphs with Python and no GPU. After shuffling and canonicalization, [the revised C++ solver verified 1,001 and Python verified 998](#full-set-results-by-version).
 
 [中文说明](docs/zh.md) · [Check the cycles](#verify-without-a-gpu) · [Run the solver](#run-the-python-solver) · [How it started](#how-i-worked-with-ai-to-solve-all-1001-graphs)
 
@@ -27,9 +27,18 @@ The [17 graph IDs](evidence/StructHCP-table5-17.csv) come from [Table 5](https:/
 | Python, current | 17/17 | 15 | 8.235 s | 17.839 s (#998) | 135.33 s |
 | C++ v1.0.0 | 17/17 | 17 | 0.822 s | 2.526 s (#788) | 20.21 s |
 
-Across **all 1,001 graphs**, the slowest Python solve took **41.740 s** (#810). For C++ it was **3.467 s** (#1001). C++ was faster on 997 graphs. Its solver times added up to **94.55 s**. The corresponding Python sum was **885.01 s**.
+## Full-set results by version
 
-Both runs used the original vertex labels and edge order on an i7-8750H with a GTX 1060 6 GB. Five Python processes shared the GPU with a 90-second soft limit per graph. C++ handled one graph at a time. The implementations also differ in search and scheduling. Individual solver times overlap in the Python run, so their sum exceeds elapsed time. File I/O, engine setup and separate verification are excluded. [Timing details](docs/reproduction.md#recorded-python-runs)
+| Version and input | Verified / 1,001 | Timed out | Within 10 s | Median | Slowest solve | Sum of times |
+|:---|---:|---:|---:|---:|---:|---:|
+| [Python · original](results/auto-periods.csv) | 1,001 | 0 | 985 | 167.272 ms | 41.740 s | 885.01 s |
+| [C++ v1.0.0 · original](results/all_runs.csv) | 1,001 | 0 | 1,001 | 17.832 ms | 3.467 s | 94.55 s |
+| [Python · shuffled, canonicalized](results/shuffled-2.csv) | 998 | 3 | 974 | 290.417 ms | 47.744 s | 1,424.03 s |
+| [Revised C++ · shuffled, canonicalized](evidence/isomorphism/fresh/report.csv) | 1,001 | 0 | 1,001 | 39.876 ms | 7.002 s | 121.87 s |
+
+The median and slowest solve cover successful graphs. The sum includes timeouts. The two shuffled runs used seed 20261214, but the programs shuffle differently. Python shuffles within five batches. C++ shuffles the full set. [See the individual timeout records.](#python-with-automatic-periods)
+
+On the original inputs, C++ was faster on 997 graphs. Both versions ran on an i7-8750H with a GTX 1060 6 GB. Python used five processes sharing the GPU and a **90 s soft limit** per graph. C++ processed one graph at a time and counted verified solves **within 15 s**. Python solver times overlap. [Timing details and exclusions](docs/reproduction.md#recorded-python-runs)
 
 ## Where did 10 and 14 come from?
 
@@ -92,7 +101,17 @@ We shuffled the order in each batch, relabeled vertices, reordered edges and fli
 | [First run, interrupted](results/shuffled-1.csv) | 945 | 3 | 53 |
 | [Full rerun, same seed](results/shuffled-2.csv) | 998 | 3 | 0 |
 
-Both runs reached the time limit on graphs **662, 835 and 978**. In the first run, one worker stopped inside a PySAT MiniSat call. The 53 missing records include the graph in progress. We kept the two runs separate. [Commands and archived tours](docs/reproduction.md#five-process-replay)
+The same three graphs timed out twice. Each took less than a second in both Python runs on the original input. All times below are in seconds. The two timeout columns show when the worker stopped without a cycle.
+
+| Graph | [Python original](results/auto-periods.csv) | [Python repeat](results/replay.csv) | [Python timeout 1](results/shuffled-1.csv) | [Python timeout 2](results/shuffled-2.csv) | [Revised C++ shuffled solve](evidence/isomorphism/fresh/report.csv) |
+|---:|---:|---:|---:|---:|---:|
+| 662 | 0.527 | 0.555 | 90.051 | 90.147 | 0.165 |
+| 835 | 0.492 | 0.455 | 90.058 | 90.115 | 0.062 |
+| 978 | 0.810 | 0.805 | 90.068 | 90.189 | 0.113 |
+
+An [earlier 18-graph test](docs/reproduction.md#checking-the-18-periodic-cases) had a different timeout. Graph 761 reached 90.037 s. After we changed the SAT schedule, it solved in 5.617 s on that test and 5.892 s in the full rerun. Neither that subset nor the [earlier 17-graph check](results/python-scrambled17.csv) included 662, 835 or 978.
+
+In the first full-set shuffle, a worker stopped inside a PySAT MiniSat call. The 53 missing records include the graph in progress. We kept the two runs separate. [Commands and archived tours](docs/reproduction.md#five-process-replay)
 
 ### Historical C++ experiments
 
@@ -110,7 +129,7 @@ The following stress tests have timing and verification reports. Only the two v1
 | [Fresh GitHub build · shuffled](evidence/audit/permuted.csv) | **1,001 / 1,001** | 7.581 s | 115.67 s |
 | [New graph order, labels, edge order and endpoint flips](evidence/audit/scrambled.csv) | **997 / 1,001** | 15.049 s | 246.75 s |
 
-The first four runs used two input orders. The last run moved **every graph** to a different position and used a new random seed. Four graphs timed out. A [separate replay](evidence/audit/replay.csv) solved all four with their scrambled labels and edges unchanged. The table retains the original misses. [Audit protocol and limitations](docs/audit.md).
+The first four runs used two input orders. The last run moved **every graph** to a different position and used a new random seed. Graphs 668, 710, 971 and 974 timed out. A [separate replay](evidence/audit/replay.csv) solved all four with their scrambled labels and edges unchanged. The table retains the original misses. [Audit protocol and limitations](docs/audit.md).
 
 The five historical rows used the [v1.0.0 solver](https://github.com/ShuraArmor/FHCP-1001/tree/v1.0.0/src) on an Intel Core i7-8750H and a GeForce GTX 1060 6 GB. The solver clock starts with each graph in memory and includes preprocessing, device work and transfers, search, retries and reconstruction, including time spent on misses. It excludes one-time initialization, file I/O and separate verification. The [later GPU prototype](experiments/gpu/README.md) was evaluated separately.
 
