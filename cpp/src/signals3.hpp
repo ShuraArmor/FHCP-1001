@@ -1,5 +1,5 @@
 #pragma once
-#include "field.hpp"
+#include "clauses.hpp"
 // Edges are binary signals. A path has two ends and each end needs one neighbour.
 // Clauses persist across restarts. Trail, partners and explanations are reversible.
 struct Exchange {
@@ -17,7 +17,7 @@ struct Exchange {
     };
     Channel send[5];
 };
-template <bool cubic> struct PulseNet {
+template <bool cubic> struct PulseNet : Clauses {
     V picked;
     vector<pair<int, int>> record;
     Exchange *bus = nullptr;
@@ -60,7 +60,7 @@ template <bool cubic> struct PulseNet {
     using Time = chrono::steady_clock;
     const Field &f;
     const G &g;
-    vector<V> clauses, watch, adj;
+    vector<V> adj;
     V level, reason, val, trail, cut, peer, edge, phase, seen, changed, tmp;
     vector<double> activity;
     V heap, pos;
@@ -107,7 +107,7 @@ template <bool cubic> struct PulseNet {
     double inc = 1;
     mt19937 rng;
     PulseNet(const Field &field, int seed, int mode)
-        : f(field), g(f.g), watch(2 * f.m), adj(f.n), level(f.m), reason(f.m), val(f.m, -1),
+        : Clauses(field.m), f(field), g(f.g), adj(f.n), level(f.m), reason(f.m), val(f.m, -1),
           peer(f.peer), edge(f.n, -1), phase(f.m), seen(f.m), activity(f.m), pos(f.m, -1),
           mode(mode), rng(seed) {
         if constexpr (cubic) {
@@ -148,6 +148,26 @@ template <bool cubic> struct PulseNet {
             }
     }
 
+    // Two additional edges between the same pair of forced paths would
+    // close a proper subtour. Enumerate these even when longer walks are dense.
+    static vector<V> pairs(const Field &f) {
+        vector<V> out;
+        if (count(f.used.begin(), f.used.end(), 1) <= 4)
+            return out;
+        const G &g = f.g;
+        for (int i = 0; i < f.m; i++)
+            if (!f.val[i]) {
+                auto [a, b] = g.E[i];
+                int u = f.peer[a], v = f.peer[b];
+                if (f.freec[u] > f.freec[v])
+                    swap(u, v);
+                for (int j : g.adj[u])
+                    if (j > i && !f.val[j] && g.nb(u, j) == v)
+                        out.push_back({2 * i + 1, 2 * j + 1});
+            }
+        return out;
+    }
+
     // Discover short alternating circuits once. All endpoints already have
     // one forced neighbour, so these circuits would be disconnected subtours.
     static vector<V> shortloops(const Field &f, int length) {
@@ -184,15 +204,6 @@ template <bool cubic> struct PulseNet {
                 dfs(dfs, a);
             }
         return out;
-    }
-    int add(const V &c) {
-        int id = clauses.size();
-        clauses.push_back(c);
-        if (c.size() > 1) {
-            watch[c[0] ^ 1].push_back(id);
-            watch[c[1] ^ 1].push_back(id);
-        }
-        return id;
     }
     void setlit(int l, int r) {
         int i = l / 2;
@@ -235,7 +246,8 @@ template <bool cubic> struct PulseNet {
             trail.pop_back();
             phase[i] = val[i];
             val[i] = -1;
-            up(i);
+            if (pos[i] < 0)
+                up(i);
         }
         head = min(head, to);
     }
@@ -301,32 +313,8 @@ template <bool cubic> struct PulseNet {
                 peer[x] = y;
                 peer[y] = x;
             }
-            auto &list = watch[l];
-            for (int j = 0; j < int(list.size());) {
-                int id = list[j];
-                auto &c = clauses[id];
-                if (c[0] == (l ^ 1))
-                    swap(c[0], c[1]);
-                if (yes(c[0])) {
-                    j++;
-                    continue;
-                }
-                int k = 2;
-                while (k < int(c.size()) && no(c[k]))
-                    k++;
-                if (k < int(c.size())) {
-                    swap(c[1], c[k]);
-                    watch[c[1] ^ 1].push_back(id);
-                    list[j] = list.back();
-                    list.pop_back();
-                    continue;
-                }
-                if (no(c[0]))
-                    return id;
-                if (!yes(c[0]))
-                    setlit(c[0], id);
-                j++;
-            }
+            if (int id = propagateLiteral(l, *this); id >= 0)
+                return id;
         }
         return -1;
     }
@@ -436,11 +424,13 @@ template <bool cubic> struct PulseNet {
         if (bus)
             bus->send[lane].post(learned);
         undo(back);
-        setlit(learned[0], add(learned));
+        const int unit = learned[0];
+        setlit(unit, add(move(learned)));
         inc *= mode == 2 ? 1.015 : 1.045;
         return true;
     }
-    V run(Time::time_point stop, const atomic<bool> *done = nullptr, int cap = 50000) {
+    V run(Time::time_point stop, const atomic<bool> *done = nullptr, int cap = 50000,
+          bool liveExchange = true) {
         int next = 80, span = 80;
         while (conflicts < cap) {
             if (((dec + conflicts) & 31) == 0 && ((done && done->load()) || Time::now() >= stop))
@@ -461,7 +451,7 @@ template <bool cubic> struct PulseNet {
             }
             if (conflicts >= next && !cut.empty()) {
                 undo(0);
-                if (!collect())
+                if (liveExchange && !collect())
                     break;
                 backs++;
                 span = min(1500, span * 5 / 4);

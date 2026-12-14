@@ -1,66 +1,10 @@
 #pragma once
-#include "field.hpp"
-// Edges are binary signals. A path has two ends and each end needs one neighbour.
-// Clauses persist across restarts. Trail, partners and explanations are reversible.
-struct RuleChannels {
-    struct Channel {
-        array<array<int, 9>, 512> rows;
-        atomic<int> size{0};
-        void post(const V &c) {
-            int j = size.load(memory_order_relaxed);
-            if (c.size() > 8 || j >= 512)
-                return;
-            rows[j][0] = c.size();
-            copy(c.begin(), c.end(), rows[j].begin() + 1);
-            size.store(j + 1, memory_order_release);
-        }
-    };
-    Channel send[5];
-};
-struct Waves {
-    V picked;
-    vector<pair<int, int>> record;
-    RuleChannels *bus = nullptr;
-    int lane = 0, received = 0;
-    bool shorten = false;
-    int cursor[5] = {};
-    bool collect() {
-        if (!bus)
-            return true;
-        assert(cut.empty());
-        for (int k = 0; k < 5; k++)
-            if (k != lane) {
-                auto &ch = bus->send[k];
-                int end = ch.size.load(memory_order_acquire);
-                while (cursor[k] < end) {
-                    auto &row = ch.rows[cursor[k]++];
-                    V c;
-                    bool ok = false;
-                    for (int j = 1; j <= row[0]; j++) {
-                        int l = row[j];
-                        if (yes(l)) {
-                            ok = true;
-                            break;
-                        }
-                        if (!no(l))
-                            c.push_back(l);
-                    }
-                    if (ok)
-                        continue;
-                    if (c.empty())
-                        return false;
-                    int id = add(c);
-                    received++;
-                    if (c.size() == 1)
-                        setlit(c[0], id);
-                }
-            }
-        return true;
-    }
+#include "clauses.hpp"
+// SAT solver for regional transitions and connectivity constraints.
+struct Waves : Clauses {
     using Time = chrono::steady_clock;
     int m;
-    vector<V> clauses, watch, adj;
-    V level, reason, val, trail, cut, peer, edge, phase, seen, changed, tmp;
+    V level, reason, val, trail, cut, phase, seen;
     vector<double> activity;
     V heap, pos;
     bool more(int x, int y) {
@@ -102,28 +46,18 @@ struct Waves {
         pos[i] = j;
         return r;
     }
-    int head = 0, open = 0, conflicts = 0, loops = 0, dec = 0, backs = 0, mode;
+    int head = 0, conflicts = 0, dec = 0, backs = 0, mode;
     double inc = 1;
-    mt19937 rng;
 
     Waves(int m, int seed, int mode)
-        : m(m), watch(2 * m), level(m), reason(m), val(m, -1), phase(m), seen(m), activity(m),
-          pos(m, -1), mode(mode), rng(seed) {
+        : Clauses(m), m(m), level(m), reason(m), val(m, -1), phase(m), seen(m), activity(m),
+          pos(m, -1), mode(mode) {
+        mt19937 rng(seed);
         for (int i = 0; i < m; i++) {
             activity[i] = double(rng() % 100000) / 100000.;
             phase[i] = (mode & 1);
             up(i);
         }
-        shorten = true;
-    }
-    int add(const V &c) {
-        int id = clauses.size();
-        clauses.push_back(c);
-        if (c.size() > 1) {
-            watch[c[0] ^ 1].push_back(id);
-            watch[c[1] ^ 1].push_back(id);
-        }
-        return id;
     }
     void setlit(int l, int r) {
         int i = l / 2;
@@ -149,39 +83,16 @@ struct Waves {
             trail.pop_back();
             phase[i] = val[i];
             val[i] = -1;
-            up(i);
+            if (pos[i] < 0)
+                up(i);
         }
         head = min(head, to);
     }
     int propagate() {
         while (head < int(trail.size())) {
             int l = trail[head++];
-            auto &list = watch[l];
-            for (int j = 0; j < int(list.size());) {
-                int id = list[j];
-                auto &c = clauses[id];
-                if (c[0] == (l ^ 1))
-                    swap(c[0], c[1]);
-                if (yes(c[0])) {
-                    j++;
-                    continue;
-                }
-                int k = 2;
-                while (k < int(c.size()) && no(c[k]))
-                    k++;
-                if (k < int(c.size())) {
-                    swap(c[1], c[k]);
-                    watch[c[1] ^ 1].push_back(id);
-                    list[j] = list.back();
-                    list.pop_back();
-                    continue;
-                }
-                if (no(c[0]))
-                    return id;
-                if (!yes(c[0]))
-                    setlit(c[0], id);
-                j++;
-            }
+            if (int id = propagateLiteral(l, *this); id >= 0)
+                return id;
         }
         return -1;
     }
@@ -201,7 +112,7 @@ struct Waves {
         }
     }
     bool learn(int conflict) {
-        const V &c = conflict < 0 ? tmp : clauses[conflict];
+        const V &c = clauses[conflict];
         int d = 0;
         for (int l : c)
             d = max(d, level[l / 2]);
@@ -245,7 +156,7 @@ struct Waves {
                     if (w / 2 != i)
                         visit(w);
         }
-        if (shorten && learned.size() > 2) {
+        if (learned.size() > 2) {
             // Remove a premise only if every antecedent is already present,
             // follows recursively from the remaining premises or holds at root.
             V touched;
@@ -288,10 +199,9 @@ struct Waves {
         }
         for (int l : learned)
             seen[l / 2] = 0;
-        if (bus)
-            bus->send[lane].post(learned);
         undo(back);
-        setlit(learned[0], add(learned));
+        const int unit = learned[0];
+        setlit(unit, add(move(learned)));
         inc *= mode == 2 ? 1.015 : 1.045;
         return true;
     }
@@ -309,8 +219,6 @@ struct Waves {
             }
             if (conflicts >= next && !cut.empty()) {
                 undo(0);
-                if (!collect())
-                    break;
                 backs++;
                 span = min(1500, span * 5 / 4);
                 next = conflicts + span;
