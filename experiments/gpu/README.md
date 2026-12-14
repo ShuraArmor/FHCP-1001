@@ -2,7 +2,7 @@
 
 > Historical C++ experiment. Use the [matching source tree](https://github.com/ShuraArmor/FHCP-1001/tree/e121758d0c572e2d153d5a1078ad4543231e99f8) for the commands and timings below.
 
-This later prototype changes the orientation step of the periodic search. The benchmark in the root README uses the archived baseline. The two implementations are isolated so they can be reproduced independently.
+This prototype benchmarks the orientation step of the historical C++ periodic search. The [current Python results](../../README.md#full-set-results-by-version) come from separate full-set runs. See the [reproduction guide](../../docs/reproduction.md#five-process-replay) for those commands and timings.
 
 ## Rule
 

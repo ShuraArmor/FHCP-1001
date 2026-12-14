@@ -105,17 +105,21 @@ In the previously published automatic-period run, the 18 networks solved with pe
 
 ## Checking the 18 periodic cases
 
-The original GPU run, a separate CPU run and a GPU run with shuffled and then canonicalized inputs all found (10, 14) on the same 18 graphs. A trial with the older SAT schedule timed out on shuffled graph 761 after restoring its periodic component. The remaining component had 829 vertices. The solver now gives MiniSat at most five seconds or half the remaining budget, whichever is shorter, on degree-four components that reach SAT. It then tries CaDiCaL if needed. This rule applies to every input.
+The [current original](../results/frontier-original.csv) and [shuffled](../results/frontier-shuffled.csv) CUDA runs both recorded (10, 14) for the same 18 graphs. The earlier [CPU](../results/auto-cpu18.jsonl.xz) and [shuffled CUDA](../results/auto-shuffled18.jsonl.xz) subset archives agree on the graph IDs and period pairs. Those subset timings predate the change to component solving.
 
-The following commands select the same test subset using the archived CSV. Only the graph reaches the solver. The checker reads the original inputs and verifies the tours. Replace the two archive paths with `cpu.jsonl` and `shuffled.jsonl` to check a fresh run.
+An earlier SAT schedule timed out on shuffled graph 761 after restoring its periodic component. The remaining component had 829 vertices. The solver now tries a narrow frontier on eligible pieces before SAT. For degree-four components that reach SAT, it gives MiniSat at most five seconds or half the remaining budget, whichever is shorter, then tries CaDiCaL if needed.
+
+The commands select the 18 graphs from the current full run and verify the newly generated tours. The final two commands verify the older subset archives.
 
 ~~~powershell
-$ids = Import-Csv results/auto-periods.csv |
+$ids = Import-Csv results/frontier-original.csv |
     Where-Object periods |
     ForEach-Object { [int]($_.file.Substring(5).Split('.')[0]) } |
     Sort-Object -Descending
 python -m fhcp D:\FHCP --device cpu --ids $ids --out cpu.jsonl
 python -m fhcp D:\FHCP --device cuda --ids $ids --scramble 20261214 --canonical --out shuffled.jsonl
+python tools/verify_python.py D:\FHCP cpu.jsonl --ids $ids
+python tools/verify_python.py D:\FHCP shuffled.jsonl --ids $ids
 python tools/verify_python.py D:\FHCP results/auto-cpu18.jsonl.xz --ids $ids
 python tools/verify_python.py D:\FHCP results/auto-shuffled18.jsonl.xz --ids $ids
 ~~~

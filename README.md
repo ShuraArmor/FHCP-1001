@@ -1,6 +1,8 @@
 # I guided AI to solve all 1,001 FHCP graphs
 
-**We found a Hamiltonian cycle in every one of the 1,001 original FHCP graphs.** That’s 16 more than the winning submission in 2016. You can check all 1,001 cycles against the original graphs with Python and no GPU. After shuffling and canonicalization, [both Python and the revised C++ solver verified all 1,001](#full-set-results-by-version).
+**Python solved 1,001/1,001 twice, with zero timeouts.** We tested the [original inputs](results/frontier-original.csv) and a [shuffled, canonicalized set](results/frontier-shuffled.csv). We verified all 2,002 returned tours against the original graphs. The [three cases that used to time out](#how-we-fixed-the-three-timeouts) each took under a second in the shuffled run.
+
+The [2016 winning submission](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) solved 985 graphs. We solved 16 more. You can check both sets of cycles with Python alone.
 
 [中文说明](docs/zh.md) · [Check the cycles](#verify-without-a-gpu) · [Run the solver](#run-the-python-solver) · [How it started](#how-i-worked-with-ai-to-solve-all-1001-graphs)
 
@@ -18,33 +20,35 @@
 
 [StructHCP, Table 1](https://arxiv.org/pdf/2610.14780#page=6) supplies the last three rows, including the timing data. The union counts each graph once. A dash indicates a missing or inapplicable statistic. Each median covers that method’s successful solves. Hardware, time limits and timing protocols differ, so the table cannot establish a head-to-head speedup.
 
-## What happened on the 17 graphs all three missed?
-
-The [17 graph IDs](evidence/StructHCP-table5-17.csv) come from [Table 5](https://arxiv.org/pdf/2610.14780#page=8). These figures use the same original-order runs as the first two rows above.
-
-| Version | Verified | Within 10 s | Median | Slowest | Sum of times |
-|:---|---:|---:|---:|---:|---:|
-| Python, current | 17/17 | 4 | 12.894 s | 38.003 s (#983) | 235.30 s |
-| C++ v1.0.0 | 17/17 | 17 | 0.822 s | 2.526 s (#788) | 20.21 s |
-
 ## Full-set results by version
 
-| Version and input | Verified / 1,001 | Timed out | Within 10 s | Median | Slowest solve | Sum of times |
-|:---|---:|---:|---:|---:|---:|---:|
-| [Python · original](results/frontier-original.csv) | 1,001 | 0 | 965 | 290.034 ms | 38.003 s | 1,360.89 s |
-| [C++ v1.0.0 · original](results/all_runs.csv) | 1,001 | 0 | 1,001 | 17.832 ms | 3.467 s | 94.55 s |
-| [Python · shuffled, canonicalized](results/frontier-shuffled.csv) | 1,001 | 0 | 971 | 353.312 ms | 49.004 s | 1,234.95 s |
-| [Revised C++ · shuffled, canonicalized](evidence/isomorphism/fresh/report.csv) | 1,001 | 0 | 1,001 | 39.876 ms | 7.002 s | 121.87 s |
+| Version and input | Verified | Timeouts | Within 10 s | Median | Slowest | Sum of solve times | Worker wall time |
+|:---|---:|---:|---:|---:|---:|---:|---:|
+| [Python · original](results/frontier-original.csv) | 1,001/1,001 | 0 | 965 | 290.034 ms | 38.003 s | 1,360.89 s | [314.77 s](results/frontier-original.json) |
+| [Python · shuffled, canonicalized](results/frontier-shuffled.csv) | 1,001/1,001 | 0 | 971 | 353.312 ms | 49.004 s | 1,234.95 s | [301.69 s](results/frontier-shuffled.json) |
+| [C++ v1.0.0 · original](results/all_runs.csv) | 1,001/1,001 | 0 | 1,001 | 17.832 ms | 3.467 s | 94.55 s | — |
+| [Revised C++ · shuffled, canonicalized](evidence/isomorphism/fresh/report.csv) | 1,001/1,001 | 0 | 1,001 | 39.876 ms | 7.002 s | 121.87 s | — |
 
-The [previous Python run](results/auto-periods.csv) had a lower original-order median (167.272 ms). The new run solved the three outstanding shuffled cases, with a higher median on the original inputs. The two shuffled runs used seed 20261214, but the programs shuffle differently. Python shuffles within five batches. C++ shuffles the full set. [How we resolved three timeouts.](#python-with-automatic-periods)
+Five Python processes shared one GTX 1060 6 GB on an i7-8750H. **Worker wall time** measures how long we waited from launching the workers until the last one finished. The sum counts overlapping solve times separately. Each graph had a 90-second soft limit.
 
-On the original inputs, C++ was faster on 999 graphs. Both versions ran on an i7-8750H with a GTX 1060 6 GB. Python used five processes sharing the GPU and a **90 s soft limit** per graph. C++ processed one graph at a time and counted verified solves **within 15 s**. Python solver times overlap. [Timing details and exclusions](docs/reproduction.md#recorded-python-runs)
+On the same machine, C++ processed graphs one at a time. It was faster on 999 original inputs. Its scoring threshold was 15 seconds per graph. We only report the sum of per-graph times for C++ here. Both shuffled runs used seed `20261214`. Python shuffled within five batches and C++ shuffled the full set, so the programs saw different input orders. [Timing protocol](docs/reproduction.md#five-process-replay)
+
+## What happened on the 17 graphs all three missed?
+
+These are the [17 graphs](evidence/StructHCP-table5-17.csv) missed by HCup, Cut-set CEGAR and StructHCP in [Table 5](https://arxiv.org/pdf/2610.14780#page=8). We extracted their times from the four full runs above.
+
+| Version and input | Verified | Within 10 s | Median | Slowest | Sum of solve times |
+|:---|---:|---:|---:|---:|---:|
+| Python · original | 17/17 | 4 | 12.894 s | 38.003 s (#983) | 235.30 s |
+| Python · shuffled, canonicalized | 17/17 | 7 | 10.679 s | 49.004 s (#944) | 219.25 s |
+| C++ v1.0.0 · original | 17/17 | 17 | 0.822 s | 2.526 s (#788) | 20.21 s |
+| Revised C++ · shuffled, canonicalized | 17/17 | 17 | 1.275 s | 2.525 s (#981) | 23.32 s |
 
 ## Where did 10 and 14 come from?
 
 The early solver used two fixed numbers. The [Python solver](fhcp/periods.py) now derives them from the graph. It looks for two ways to move between regions. In one, all loops have the same length. In the other, all starting states must return together. The solver tests lengths up to 16 on CPU or CUDA.
 
-On [18 graphs](results/auto-periods.csv), including 8 of the 17 hard cases, it found **10 and 14** and used them to build a tour. [CPU and CUDA agreed](docs/reproduction.md#checking-the-18-periodic-cases) on all 18 pairs, including after shuffling and canonicalizing the GPU inputs. The other 9 hard cases used `transit`. On [small graphs we constructed](tests/test_periods.py), the same code found **(3, 3), (3, 9), (4, 12) and (5, 15)**. We checked each pair by trying every orientation on those small graphs.
+In both the [original](results/frontier-original.csv) and [shuffled](results/frontier-shuffled.csv) runs, the same 18 graphs used this rule. Eight belong to the 17 hard cases. In each case the solver found **10 and 14** and used them to build a tour. [CPU and CUDA agreed](docs/reproduction.md#checking-the-18-periodic-cases) on all 18 pairs, including after shuffling and canonicalizing the GPU inputs. The other 9 hard cases used `transit`. On [small graphs we constructed](tests/test_periods.py), the same code found **(3, 3), (3, 9), (4, 12) and (5, 15)**. We checked each pair by trying every orientation on those small graphs.
 
 ## Run the Python solver
 
@@ -58,15 +62,14 @@ python -m fhcp /path/to/FHCP --device cuda --out run.jsonl
 python tools/verify_python.py /path/to/FHCP run.jsonl
 ~~~
 
-To repeat the five-process CUDA measurement, use a fresh output directory. The script checks the input digest and verifies the cycles after the workers finish.
+To reproduce both five-process runs, give each command a new output directory. The benchmark script enables canonicalization when you supply `--scramble`. It checks the input digest and verifies every returned cycle.
 
 ~~~sh
-python tools/benchmark.py /path/to/FHCP --out out/benchmark
+python tools/benchmark.py /path/to/FHCP --out out/original
+python tools/benchmark.py /path/to/FHCP --out out/shuffled --scramble 20261214
 ~~~
 
-The five workers took [314.77 s](results/frontier-original.json) on the original inputs and [301.69 s](results/frontier-shuffled.json) with `--scramble 20261214` and canonicalization. These are elapsed times from worker launch to exit. [Earlier measurements](docs/reproduction.md#five-process-replay) remain available.
-
-For CPU only, install `requirements.txt` and use `--device cpu`. On a fresh install, the earlier fixed-period Python solver also passed all [17 hard cases](results/python-scrambled17.csv) after shuffling and canonicalization.
+For a CPU-only run, install `requirements.txt` and use `--device cpu` with `python -m fhcp`. Both full Python benchmarks above used CUDA.
 
 [Setup and timing details](docs/reproduction.md) · [How the solver chooses a method](fhcp/solver.py) · [Verify saved cycles](#verify-without-a-gpu) · [中文说明](docs/zh.md)
 
@@ -92,21 +95,21 @@ The released solver also relies on explicit search, conflict learning and rules 
 
 ## What happens when the inputs change?
 
-### Python with automatic periods
+### How we fixed the three timeouts
 
-We shuffled the order in each batch, relabeled vertices, reordered edges and flipped endpoints. We then canonicalized each graph and mapped every returned cycle back to the original labels. All three runs used seed 20261214 and a 90-second soft limit per graph.
+**The current solver verified all 1,001 graphs in one shuffled run.** We kept the same seed, batch assignments and 90-second soft limit. Every run shuffled the order within each batch, vertex labels, edge order and endpoint order. We canonicalized the graphs before solving and reversed both label changes before checking each cycle.
 
-| Run | Verified cycles | Unknown | Missing records |
+| Python run | Verified cycles | Timed out | Missing records |
 |:---|---:|---:|---:|
-| [Previous version, interrupted](results/shuffled-1.csv) | 945 | 3 | 53 |
-| [Previous version, full rerun](results/shuffled-2.csv) | 998 | 3 | 0 |
-| **[Current version, full run](results/frontier-shuffled.csv)** | **1,001** | **0** | **0** |
+| **[Current version](results/frontier-shuffled.csv)** | **1,001** | **0** | **0** |
+| [Before the fix · full rerun](results/shuffled-2.csv) | 998 | 3 | 0 |
+| [Before the fix · interrupted](results/shuffled-1.csv) | 945 | 3 | 53 |
 
-### Why did the last three time out?
+On the original inputs the median rose from [167.272 ms in the previous version](results/auto-periods.csv) to 290.034 ms in this run. The gain on the shuffled test was three more verified cycles.
 
-Each graph split into several pieces. In each case, search stalled on a piece with 829 vertices. The solver used to look for a narrow vertex order only on the entire graph. It now [checks the pieces too](fhcp/solver.py). When only a few vertices connect the processed part to the rest, the solver can keep the possible connections at that boundary and update them as it moves through the piece. It checks the local cycle and then checks the complete tour after joining the pieces.
+The search stalled on a different 829-vertex component in each of the three graphs. The solver used to look for a narrow vertex order only on the entire graph. It now [checks the pieces too](fhcp/solver.py). When only a few vertices connect the processed part to the rest, the solver can keep the possible connections at that boundary and update them as it moves through the piece. It checks the local cycle and then checks the complete tour after joining the pieces.
 
-All times below are seconds from the full runs. The old timeout columns give the time spent without finding a cycle. The 90-second limit and the test seed stayed the same.
+Times below are in seconds. The two old Python columns show how long each search ran before timing out.
 
 | Graph | [Python original](results/frontier-original.csv) | [Old timeout 1](results/shuffled-1.csv) | [Old timeout 2](results/shuffled-2.csv) | [Python shuffled now](results/frontier-shuffled.csv) | [Revised C++ shuffled](evidence/isomorphism/fresh/report.csv) |
 |---:|---:|---:|---:|---:|---:|
@@ -114,7 +117,7 @@ All times below are seconds from the full runs. The old timeout columns give the
 | 835 | 0.662 | 90.058 | 90.115 | **0.724** | 0.062 |
 | 978 | 0.933 | 90.068 | 90.189 | **0.893** | 0.113 |
 
-We also tested these three graphs [without canonicalization](docs/reproduction.md#three-graphs-without-canonicalization). All nine tours passed verification across three fresh permutations.
+We also tested [without canonicalization](docs/reproduction.md#three-graphs-without-canonicalization) on these three graphs only. Three new seeds produced nine verified tours.
 
 An [earlier 18-graph test](docs/reproduction.md#checking-the-18-periodic-cases) had a different timeout. Graph 761 reached 90.037 s. After we changed the SAT schedule, it solved in 5.617 s on that test and 5.892 s in the earlier full rerun. Neither that subset nor the [earlier 17-graph check](results/python-scrambled17.csv) included 662, 835 or 978.
 
@@ -150,14 +153,14 @@ The archived [C++ algorithm](docs/method.md) chooses routines from the graph str
 
 Obtain the original graph1.hcp through graph1001.hcp files from the [Flinders Hamiltonian Cycle Project](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/). Pass the directory containing the files to Python 3.11 or later, with assertions enabled.
 
-To check the current Python results, run
+To verify both current Python runs, use
 
 ~~~sh
 python tools/verify_python.py /path/to/FHCP results/frontier-original.jsonl.xz --fhcp --check-archive
 python tools/verify_python.py /path/to/FHCP results/frontier-shuffled.jsonl.xz --fhcp --check-archive
 ~~~
 
-This checks the input order, bundled Python checksums and every cycle in the selected log. Times are read from that log. Only a fresh run measures elapsed time on your machine.
+This checks the input order, bundled Python checksums and every cycle in both logs. Times are read from that log. Only a fresh run measures elapsed time on your machine.
 
 To check the original C++ runs and historical experiments, run
 
@@ -184,7 +187,7 @@ Across [all 62 selected graphs](evidence/priority/paired_verified.csv), the full
 
 ## Further reading
 
-The solver looks for a cycle within a time budget. If it runs out of time, the question of whether a cycle exists stays open.
+A timeout means the solver did not find a cycle within its budget. It cannot prove the graph has no cycle.
 
 [Haythorpe and Johnson](https://arxiv.org/abs/1702.02623) had already identified the Stedman origin of the difficult competition instances. We focus on recovering and exploiting regional structure directly from graph input. See [related work and limitations](docs/method.md).
 
