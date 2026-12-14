@@ -11,13 +11,25 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
 
 
+def hard_graphs():
+    with (ROOT / "archive/evidence/StructHCP-table5-17.csv").open() as f:
+        return {r["graph"] for r in csv.DictReader(f)}
+
+
 class ReleaseTests(unittest.TestCase):
+    def test_headline_and_wall_times(self):
+        native = json.loads((RESULTS / "native-auto.json").read_text())
+        python = json.loads((RESULTS / "python-gh.json").read_text())
+        for name in ("README.md", "docs/zh.md"):
+            text = (ROOT / name).read_text(encoding="utf8")
+            title = text.splitlines()[0]
+            self.assertIn(f"{native['verified']:,}", title)
+            self.assertIn(f"{native['native_process_wall_seconds']:.2f}", title)
+            self.assertIn(f"{python['worker_wall_seconds']:.2f}", text)
+
     def test_benchmark_tables(self):
         expected = {f"graph{i}.hcp" for i in range(1, 1002)}
-        docs = [
-            (ROOT / name).read_text(encoding="utf8")
-            for name in ("README.md", "docs/zh.md")
-        ]
+        docs = [(ROOT / name).read_text(encoding="utf8") for name in ("README.md", "docs/zh.md")]
         periods = {}
         for run in (
             "native-auto",
@@ -46,9 +58,7 @@ class ReleaseTests(unittest.TestCase):
                                 self.assertEqual(value, json.loads(field))
                                 plans[name] = value
                             else:
-                                self.assertEqual(
-                                    field, "" if value is None else str(value)
-                                )
+                                self.assertEqual(field, "" if value is None else str(value))
                 self.assertFalse(rows)
                 if run != "native":
                     periods[run] = plans
@@ -56,9 +66,7 @@ class ReleaseTests(unittest.TestCase):
                     times = [float(r["seconds"]) for r in table]
                     for doc in docs:
                         (line,) = [
-                            s
-                            for s in doc.splitlines()
-                            if s.startswith("|") and f"{run}.csv" in s
+                            s for s in doc.splitlines() if s.startswith("|") and f"{run}.csv" in s
                         ]
                         fields = [v.strip(" *") for v in line.strip("|").split("|")]
                         self.assertEqual(
@@ -69,10 +77,18 @@ class ReleaseTests(unittest.TestCase):
                                 f"{sum(t <= 10 for t in times):,}",
                             ],
                         )
-                        self.assertEqual(
-                            fields[4].split()[0], f"{median(times) * 1000:.3f}"
-                        )
-        self.assertTrue(periods["native-auto"])
+                        self.assertEqual(fields[4].split()[0], f"{median(times) * 1000:.3f}")
+        periodic = periods["native-auto"]
+        self.assertEqual(len(periodic), 18)
+        self.assertEqual(len(periodic.keys() & {f"graph{i}.hcp" for i in hard_graphs()}), 8)
+        self.assertEqual(
+            {
+                (p["p_length"], p["b_return"])
+                for plans in periods["native-auto"].values()
+                for p in plans
+            },
+            {(10, 14)},
+        )
         for run, plans in periods.items():
             self.assertEqual(plans, periods["native-auto"], run)
 
@@ -80,36 +96,28 @@ class ReleaseTests(unittest.TestCase):
         with (RESULTS / "comparison.csv").open() as f:
             table = list(csv.DictReader(f))
         self.assertEqual([int(row["graph"]) for row in table], list(range(1, 1002)))
-        with (ROOT / "archive/evidence/StructHCP-table5-17.csv").open() as f:
-            hard = {r["graph"] for r in csv.DictReader(f)}
+        hard = hard_graphs()
         self.assertEqual(len(hard), 17)
         self.assertEqual({r["graph"] for r in table if int(r["hard17"])}, hard)
-        for name in ("README.md", "docs/zh.md"):
+
+        def totals(key):
+            counts = [int(row[key]) for row in table]
+            return [
+                f"{sum(v > 0 for v in counts):,}",
+                f"{sum(counts):,}",
+                f"{sum(int(r[key]) for r in table if r['graph'] in hard):,}",
+            ]
+
+        for name, heading in (("README.md", "Runs included"), ("docs/zh.md", "统计范围")):
             text = (ROOT / name).read_text(encoding="utf8")
-            lines = [s for s in text.splitlines() if s.startswith("|")][-4:]
+            section = text.split(f"| {heading} |", 1)[1].split("\n\n", 1)[0]
+            lines = section.splitlines()[2:]
             for key, line in zip(
                 ("native", "python_original", "current", "combined"), lines, strict=True
             ):
-                counts = [int(row[key]) for row in table]
-                values = [
-                    sum(v > 0 for v in counts),
-                    sum(counts),
-                    sum(int(r[key]) for r in table if r["graph"] in hard),
-                ]
-                self.assertEqual(
-                    [s.strip(" *") for s in line.split("|")[2:5]],
-                    [f"{v:,}" for v in values],
-                )
+                self.assertEqual([s.strip(" *") for s in line.split("|")[2:5]], totals(key))
 
         details = (ROOT / "docs/results.md").read_text(encoding="utf8").splitlines()
         for key in list(table[0])[3:]:
             (line,) = [s for s in details if s.startswith(f"| {key} |")]
-            counts = [int(r[key]) for r in table]
-            totals = [
-                sum(x > 0 for x in counts),
-                sum(counts),
-                sum(int(r[key]) for r in table if r["graph"] in hard),
-            ]
-            self.assertEqual(
-                [s.strip() for s in line.split("|")[3:6]], [f"{v:,}" for v in totals]
-            )
+            self.assertEqual([s.strip() for s in line.split("|")[3:6]], totals(key))

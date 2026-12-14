@@ -20,10 +20,27 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
 ARCHIVE = ROOT / "archive"
-sys.path.insert(0, str(ARCHIVE / "tools"))
-from tours import convert  # noqa: E402
-
 NATIVE, PYTHON = "native-auto", "python-gh"
+V1_RUNS = ("v1", "v1_permuted")
+NATIVE_RUNS = {*V1_RUNS, "native", NATIVE}
+CURRENT_RUNS = {NATIVE, PYTHON}
+
+
+def alternative_counts(tours, reference):
+    """Count distinct non-reference cycles within each published group of runs."""
+
+    def count(names):
+        return len({tours[name] for name in names} - {reference})
+
+    return dict(
+        native=int(tours[NATIVE] != reference),
+        python_original=int(tours[PYTHON] != reference),
+        current=count(CURRENT_RUNS),
+        all_python=count(tours.keys() - NATIVE_RUNS),
+        all_native=count(NATIVE_RUNS),
+        previous=count(tours.keys() - CURRENT_RUNS),
+        combined=count(tours),
+    )
 
 
 def canonical(path, n, edges):
@@ -56,9 +73,7 @@ def logs():
                     continue
                 i = int(re.fullmatch(r"graph(\d+)\.hcp", row["file"])[1])
                 if source in runs[i] or any(type(v) is not int for v in row["cycle"]):
-                    raise ValueError(
-                        f"Duplicate or malformed record in {source}, graph {i}"
-                    )
+                    raise ValueError(f"Duplicate or malformed record in {source}, graph {i}")
                 runs[i][source] = array("H", row["cycle"])
     if set(runs) != set(range(1, 1002)):
         raise ValueError("Unexpected set of graph IDs")
@@ -69,7 +84,10 @@ def rows(graphs, official):
     runs = logs()
     with (ARCHIVE / "evidence/StructHCP-table5-17.csv").open() as f:
         hard = {int(r["graph"]) for r in csv.DictReader(f)}
-    # Decode the two v1 logs and invert the exact vertex shuffle used by that release.
+    # Only the two v1 logs require the historical decoder and its dependencies.
+    sys.path.insert(0, str(ARCHIVE / "tools"))
+    from tours import convert
+
     raw = [io.BytesIO(convert(graphs, j)) for j in (0, 1)]
     rng = random.Random(20261213)
     for i in range(1, 1002):
@@ -94,27 +112,13 @@ def rows(graphs, official):
             fields = log.readline().split()
             if int(fields[0]) != i:
                 raise ValueError(f"Archive order differs at graph {i}")
-            inputs[("v1", "v1_permuted")[j]] = [
-                inverse[int(v)] if j else int(v) + 1 for v in fields[8:]
-            ]
+            inputs[V1_RUNS[j]] = [inverse[int(v)] if j else int(v) + 1 for v in fields[8:]]
         tours = {k: canonical(list(q), n, edges) for k, q in inputs.items()}
-        # Names come from the checksum manifest. Keep the previous published
-        # result reproducible separately from the two replacement runs.
-        old = {v for k, v in tours.items() if k not in {NATIVE, PYTHON}}
-        cpp = {tours[k] for k in ("v1", "v1_permuted", "native", NATIVE)}
-        py = {v for k, v in tours.items() if k not in {"v1", "v1_permuted", "native", NATIVE}}
-        current = {tours[NATIVE], tours[PYTHON]}
         yield dict(
             graph=i,
             vertices=n,
             hard17=int(i in hard),
-            native=int(tours[NATIVE] != ref),
-            python_original=int(tours[PYTHON] != ref),
-            current=len(current - {ref}),
-            all_python=len(py - {ref}),
-            all_native=len(cpp - {ref}),
-            previous=len(old - {ref}),
-            combined=len((py | cpp) - {ref}),
+            **alternative_counts(tours, ref),
         )
 
 

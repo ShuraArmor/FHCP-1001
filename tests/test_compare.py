@@ -1,7 +1,7 @@
 """A tour can be rotated or reversed without producing a new answer."""
 
 import unittest
-from tools.compare import canonical
+from tools.compare import NATIVE, PYTHON, alternative_counts, canonical
 
 
 class ReferenceTests(unittest.TestCase):
@@ -17,3 +17,25 @@ class ReferenceTests(unittest.TestCase):
             canonical([1, 2, 3], 3, {(1, 2), (2, 3)})
         with self.assertRaises(ValueError):
             canonical([1, 2, 2], 3, {(1, 2), (2, 2)})
+
+    def test_runs_share_alternatives_and_exclude_the_reference(self):
+        tours = {
+            "v1": "official",
+            "v1_permuted": "other",
+            "native": "other",
+            NATIVE: "shared",
+            PYTHON: "shared",
+            "frontier-original": "official",
+        }
+        self.assertEqual(
+            alternative_counts(tours, "official"),
+            dict(
+                native=1,
+                python_original=1,
+                current=1,
+                all_python=1,
+                all_native=2,
+                previous=1,
+                combined=2,
+            ),
+        )

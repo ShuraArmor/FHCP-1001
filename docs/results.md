@@ -13,7 +13,7 @@ All results refer to the [FHCP Challenge Set](https://sites.flinders.edu.au/flin
 | [Prior Python, shuffled and canonicalized](../results/frontier-shuffled.csv) | 1,001 | 353.312 ms | 49.004 s (#944) | 1,234.95 s | [301.69 s](../results/frontier-shuffled.json) |
 | [C++ v1.0.0, original](../archive/results/all_runs.csv) | 1,001 | 17.832 ms | 3.467 s | 94.55 s | — |
 
-The first two rows use the current source on the original inputs. The C++ run used a source-only checkout containing the solver and independent verifier. The next three are from [5ac4f4c](https://github.com/ShuraArmor/FHCP-1001/tree/5ac4f4c2e0003838d0c77e91f0294d164da6f844). See the [Windows replay audit](reproduction.md#windows-replay-audit) for the change in Python SAT backend.
+The first two rows use the original inputs and the source archived at [18622fa](https://github.com/ShuraArmor/FHCP-1001/tree/18622fa40a912987156b7257b1c4e40617dd8e35). The C++ run used a source-only checkout containing the solver and independent verifier. The next three are from [5ac4f4c](https://github.com/ShuraArmor/FHCP-1001/tree/5ac4f4c2e0003838d0c77e91f0294d164da6f844). See the [Windows replay audit](reproduction.md#windows-replay-audit) for the change in Python SAT backend.
 
 The [native runner](../cpp/run.py) times one process from launch to exit, including CUDA initialization, reading packed input and writing raw tours. The timer excludes packing, conversion to JSONL and independent verification. [complete.cpp](../cpp/src/complete.cpp) starts the per-graph clock after reading each graph and stops it before writing its tour. Every graph in the automatic-period C++ run took one attempt. Up to three attempts are possible, with a five-second soft budget per attempt and a 15-second scoring threshold.
 

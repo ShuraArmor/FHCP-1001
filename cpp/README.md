@@ -1,6 +1,6 @@
 # C++ and CUDA solver
 
-The [current C++ benchmark](../results/native-auto.csv) uses automatic period discovery. The [fixed-period version](https://github.com/ShuraArmor/FHCP-1001/tree/5ac4f4c2e0003838d0c77e91f0294d164da6f844/cpp) and [v1.0.0](https://github.com/ShuraArmor/FHCP-1001/tree/v1.0.0/src) have separate [timing records](../docs/results.md).
+The [C++ benchmark](../results/native-auto.csv) at [18622fa](https://github.com/ShuraArmor/FHCP-1001/tree/18622fa40a912987156b7257b1c4e40617dd8e35) uses automatic period discovery. The [fixed-period version](https://github.com/ShuraArmor/FHCP-1001/tree/5ac4f4c2e0003838d0c77e91f0294d164da6f844/cpp) and [v1.0.0](https://github.com/ShuraArmor/FHCP-1001/tree/v1.0.0/src) have separate [timing records](../docs/results.md).
 
 ## Build and run
 
@@ -15,7 +15,7 @@ python cpp/run.py D:\FHCP --out out/native.jsonl
 python tools/verify_python.py D:\FHCP out/native.jsonl --fhcp --csv out/native.csv
 ~~~
 
-Choose a fresh output stem each time. The runner writes tours to the requested .jsonl file and process wall time to a sibling .json file. [run.py](run.py) packs the graphs in a temporary directory, launches one process with passive OpenMP waiting, converts zero-based tours to one-based JSONL and checks the edges against the input. The native process reads a stream of graphs, with no filenames or official solutions. Keep the three .cuh files in src for runtime compilation.
+Choose a fresh output stem each time. The runner writes tours to the requested .jsonl file and process wall time to a sibling .json file. [run.py](run.py) packs the graphs in a temporary directory, launches one process with passive OpenMP waiting, converts zero-based tours to one-based JSONL and checks the edges against the input. The native process reads a stream of graphs, with no filenames or official solutions. Keep the three .cuh files in src for runtime compilation. [device.hpp](src/device.hpp) loads [link.cuh](src/link.cuh) for the shared state encoding, then [region.cuh](src/region.cuh) and [retain.cuh](src/retain.cuh) for the two GPU kernels and path reconstruction.
 
 ## Source map
 
@@ -29,6 +29,8 @@ Choose a fresh output stem each time. The runner writes tours to the requested .
 | [courses.hpp](src/courses.hpp) | Join periodic paths and search partially broken covers |
 
 ## Automatic periods
+
+[PeriodSearch](src/periods.hpp) returns a validated `PeriodPlan` containing both permutations, the switching triples and the two period lengths. [Courses](src/courses.hpp) consumes that plan to build a tour. [Engine](src/orbit.hpp) records the periods after restoring the original edges of the piece.
 
 One bit per alternating six-cycle selects between two matchings. The search finds the shortest feasible uniform cycle length for P, then the least common return time for its complement B, re-solving both orientations together. The C++ implementation uses CPU enumeration and its own SAT engine. The CUDA kernels handle the other boundary and frontier calculations.
 
