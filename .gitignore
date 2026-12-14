@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.exe
+*.dll
+*.bin
+*.obj
+*.o
+.vscode/
+build/
+out/
+*.par
+*.tour
+.DS_Store
