@@ -124,4 +124,4 @@ python tools/verify.py D:\FHCP
 
 本次公开暂未指定开源许可证。
 
-验证脚本会自动还原六份原始日志并校验 SHA-256。如需导出逐点路径，请用 `python tools/tours.py D:\FHCP out/restored`，将图目录换成实际路径，并指定空的输出目录。
+当前分支保留 Python 实现、实验数据和原始校验清单。C++ 和 CUDA 源文件已独立归档。默认验证会还原六份原始日志并校验 SHA-256，核对测试输入和环。若另有归档目录，可在命令后加 `--archive D:\native-archive` 额外核对清单中的 33 份历史源码及构建文件，详见[复现说明](reproduction.md)。如需导出逐点路径，请用 `python tools/tours.py D:\FHCP out/restored`，将图目录换成实际路径，并指定空的输出目录。

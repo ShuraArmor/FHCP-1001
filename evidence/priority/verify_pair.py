@@ -3,12 +3,10 @@ from collections import Counter
 from statistics import median
 import json
 if not __debug__:raise RuntimeError('Run without -O')
-for line in (here/'frozen.sha256').read_text().splitlines():
- h,p=line.split()
- if p=='priority/trial.exe' and not (here.parent/p).exists():
-  print('Original binary omitted in source-only distribution. Hash retained for provenance.')
-  continue
- assert h==hashlib.sha256((here.parent/p).read_bytes()).hexdigest(),p
+from frozen import verify_manifest
+
+archive = Path(sys.argv[2]) if len(sys.argv) == 3 else None
+verify_manifest(here.parent, archive)
 rows=[]; results={}
 with open('paired.csv')as f,open('paired.txt') as t,open('pair.bin','rb') as g,open('verified.jsonl','w')as dst:
  src=csv.DictReader(f)

@@ -87,7 +87,7 @@ Obtain the original graph1.hcp through graph1001.hcp files from the [Flinders Ha
 python tools/verify.py /path/to/FHCP
 ~~~
 
-The verifier uses only the standard library. It checks input ordering, reverses the external relabeling, checks each vertex exactly once and checks all edges including closure. It also checks the experimental witnesses and the reduced switch certificate. The repository does not include the official input files or official answers. See [reproduction instructions](docs/reproduction.md) to run the solver.
+The verifier uses only the standard library. The native sources and build scripts are archived separately. The default check covers the data and cycles. [An optional check](docs/reproduction.md#historical-c-release) also verifies the archived sources against the original manifest. It checks input ordering, reverses the external relabeling, checks each vertex exactly once and checks all edges including closure. It also checks the experimental witnesses and the reduced switch certificate. The repository does not include the official input files or official answers. See [reproduction instructions](docs/reproduction.md) to run the solver.
 
 ## What made the difference on the 17 graphs?
 

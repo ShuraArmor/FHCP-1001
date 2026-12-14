@@ -4,7 +4,14 @@ import csv, hashlib, json, random, re, statistics, struct, subprocess, sys, temp
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GRAPH_DIR = Path(sys.argv[1]).resolve()
+import argparse
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('graphs', type=Path)
+parser.add_argument('--archive', type=Path, help='also verify frozen sources in an external snapshot')
+args = parser.parse_args()
+GRAPH_DIR = args.graphs.resolve()
+ARCHIVE = args.archive.resolve() if args.archive else None
 if not __debug__:
     raise SystemExit('Use Python without -O.')
 
@@ -90,7 +97,10 @@ def experiments(logs):
             for _,n,es,perm,_,_ in cases(GRAPH_DIR):
                 g.write(struct.pack('<%di'%(2+2*len(es)),n,len(es),*(perm[x] for edge in es for x in edge)))
         for script in ['verify_pair','verify_hcup','verify_external','verify_certificate']:
-            subprocess.run([sys.executable,script+'.py',str(GRAPH_DIR)],cwd=p,check=True)
+            command = [sys.executable, script+'.py', str(GRAPH_DIR)]
+            if ARCHIVE and script == 'verify_pair':
+                command.append(str(ARCHIVE))
+            subprocess.run(command, cwd=p, check=True)
         subprocess.run([sys.executable,'verify.py'],cwd=dest/'core17',check=True)
         assert (dest/'all_runs.csv').read_bytes()==(ROOT/'results/all_runs.csv').read_bytes()
         assert list(csv.DictReader((p/'paired_verified.csv').open()))==list(csv.DictReader((ROOT/'evidence/priority/paired_verified.csv').open()))
