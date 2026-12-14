@@ -2,6 +2,54 @@
 
 All results refer to the [FHCP Challenge Set](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/). This dataset guided development. The shuffle tests use the same graphs under different labels. They measure sensitivity to presentation and do not establish generalization to unseen graph families.
 
+## Repeatability
+
+Build [e924f23](https://github.com/ShuraArmor/FHCP-1001/tree/e924f234136b37c1a8f1a9f7263ffa155dfa599d) used the same Windows machine, compiler flags and GTX 1060 as the single-run benchmark below. One clean build produced all five full-set logs and eight stress logs. The SHA-256 of the local executable was `7a303bf78a66e0ace2eef491fc17ce40f4cd440c9a916c39901493ae230290f4`. Each run launched a fresh native process, and the runner verified every cycle before starting the next process. The full runs used all 1,001 graphs in original order. The stress runs took place between full runs 3 and 4.
+
+All 5,005 full-set records and 120 stress records passed verification. Median wall time across full runs was 123.99 s. The [summary](../results/repeats.csv) gives the native process time, sum, median and maximum of per-graph times, slowest graph, count within ten seconds and extra attempts for each run. The retry count is the sum of `attempts - 1` across graphs. Graph 919 took three attempts in the first run. Parallel work and other activity on the host can affect timings and search order.
+
+An earlier build (1bbd321) returned 58 of 60 tours in four runs of the 15-graph subset. Graphs 888 and 904 each exhausted their three attempts once. On an intermediate build (e594d6f), graph 1001 took 14.52 s in one full run. After adding the district cut rule, it completed in 0.938, 0.910, 0.828, 0.733 and 1.034 s in the five full runs. These are observations on the same graph set used for development.
+
+### Verify the archived replays
+
+Use Python 3.12 and a tar utility with XZ support. The [archive](../results/repeats.tar.xz) stores the original JSONL records and a separate process timing JSON for each run. Run these commands from the repository root. Set `$graphs` to the directory with the original .hcp files.
+
+~~~powershell
+$graphs = 'D:\FHCP'
+$ids = 710,725,993,392,566,595,651,677,678,744,761,960,888,899,904
+$logs = 'out/replays'
+New-Item -ItemType Directory -Path $logs -ErrorAction Stop | Out-Null
+tar -xf results/repeats.tar.xz -C $logs
+if ($LASTEXITCODE) { throw "Archive extraction failed" }
+foreach ($i in 1..5) {
+    python tools/verify_python.py $graphs "$logs/full-$i.jsonl" --fhcp --check-archive
+    if ($LASTEXITCODE) { throw "Full run $i failed" }
+}
+foreach ($i in 1..8) {
+    python tools/verify_python.py $graphs "$logs/stress-$i.jsonl" --ids $ids
+    if ($LASTEXITCODE) { throw "Stress run $i failed" }
+}
+~~~
+
+### Repeat the solves
+
+Use the same `$graphs` and `$ids` as above with the [native prerequisites](../cpp/README.md#build-and-run). Choose a new output directory each time.
+
+~~~powershell
+.\cpp\build.ps1
+$out = 'out/fresh'
+foreach ($i in 1..5) {
+    python cpp/run.py $graphs --out "$out/full-$i.jsonl"
+    if ($LASTEXITCODE) { throw "Full run $i failed" }
+    if ($i -eq 3) {
+        foreach ($j in 1..8) {
+            python cpp/run.py $graphs --ids $ids --out "$out/stress-$j.jsonl"
+            if ($LASTEXITCODE) { throw "Stress run $j failed" }
+        }
+    }
+}
+~~~
+
 ## Timing
 
 | Run | Verified | Median | Maximum | Sum of solves | Wall time |
@@ -37,10 +85,10 @@ For each graph the checker requires one visit per vertex and a valid closing edg
 |---|---|---:|---:|---:|
 | native | C++ automatic periods | 675 | 675 | 16 |
 | python_original | Python MiniSatGH | 682 | 682 | 17 |
-| current | Both current runs | 703 | 1,323 | 31 |
+| current | Both benchmark runs | 703 | 1,323 | 31 |
 | all_python | All 14 Python logs including partial runs and subsets | 713 | 3,697 | 119 |
 | all_native | Four C++ runs including the two v1.0.0 logs | 713 | 2,440 | 55 |
 | previous | Archive from 5ac4f4c | 715 | 5,033 | 150 |
 | combined | All 18 logs, deduplicated per graph | 715 | 5,895 | 170 |
 
-Only successful records enter these counts. The 17 are the [fixed IDs](../archive/evidence/StructHCP-table5-17.csv) missed by all three configurations in [StructHCP, Table 5](https://arxiv.org/pdf/2610.14780#page=8). They are related instances. Their solve times sum to 24.02 seconds for C++ and 285.57 seconds for Python in the current runs. The two new runs add 862 distinct alternatives to the previous archive, including 20 on these 17 graphs.
+The 18-log comparison is frozen at 18622fa. The repeatability archive is separate. Only successful records enter these counts. The 17 are the [fixed IDs](../archive/evidence/StructHCP-table5-17.csv) missed by all three configurations in [StructHCP, Table 5](https://arxiv.org/pdf/2610.14780#page=8). They are related instances. Their solve times sum to 24.02 seconds for C++ and 285.57 seconds for Python in the 18622fa benchmarks. The two benchmark runs add 862 distinct alternatives to the previous archive, including 20 on these 17 graphs.

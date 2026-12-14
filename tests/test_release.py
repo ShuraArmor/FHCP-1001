@@ -18,14 +18,35 @@ def hard_graphs():
 
 class ReleaseTests(unittest.TestCase):
     def test_headline_and_wall_times(self):
+        with (RESULTS / "repeats.csv").open() as f:
+            runs = [r for r in csv.DictReader(f) if r["run"].startswith("full-")]
+        self.assertEqual(len(runs), 5)
+        wall = median(float(r["wall_seconds"]) for r in runs)
+        quick = sum(int(r["within_10s"]) for r in runs)
         native = json.loads((RESULTS / "native-auto.json").read_text())
         python = json.loads((RESULTS / "python-gh.json").read_text())
         for name in ("README.md", "docs/zh.md"):
             text = (ROOT / name).read_text(encoding="utf8")
             title = text.splitlines()[0]
             self.assertIn(f"{native['verified']:,}", title)
-            self.assertIn(f"{native['native_process_wall_seconds']:.2f}", title)
+            self.assertIn(f"{wall:.2f}", text.split("##", 1)[0])
+            self.assertIn(f"{native['native_process_wall_seconds']:.3f}", text)
             self.assertIn(f"{python['worker_wall_seconds']:.2f}", text)
+            self.assertIn(f"{quick:,}", text)
+            for i, row in enumerate(runs, 1):
+                (line,) = [s for s in text.splitlines() if s.startswith(f"| {i} |")]
+                fields = [v.strip().split()[0] for v in line.strip("|").split("|")]
+                self.assertEqual(
+                    fields[1:],
+                    [
+                        f"{int(row['verified']):,}",
+                        f"{float(row['wall_seconds']):.2f}",
+                        row["median_ms"],
+                        f"{float(row['max_seconds']):.3f}",
+                        row["retries"],
+                    ],
+                )
+                self.assertIn(f"#{row['slowest'][5:-4]})", line)
 
     def test_benchmark_tables(self):
         expected = {f"graph{i}.hcp" for i in range(1, 1002)}

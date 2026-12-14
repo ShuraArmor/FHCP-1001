@@ -1,16 +1,30 @@
-# Built with AI · All 1,001 FHCP graphs solved in 107.13 seconds
+# Built with AI · All 1,001 FHCP graphs solved five times in a row
 
-The C++ / CUDA solver achieved **100% coverage** on a GTX 1060 and an i7-8750H. The median solve took **23.078 ms** and the slowest took **3.411 s**. All [1,001 Hamiltonian cycles](results/native-auto.jsonl.xz) passed independent verification.
+The same C++ / CUDA executable solved **1,001/1,001 graphs in each of five runs** on an i7-8750H and a single GTX 1060. Median wall time per run was **123.99 seconds**. All [5,005 returned tours](results/repeats.tar.xz) passed independent verification.
 
-Across the C++ and Python logs in this repository, the solvers found **[5,895 distinct alternatives to the official tours](results/comparison.csv)** on 715 graphs, including 170 on the 17 graphs left unsolved by all three configurations in [StructHCP, Table 5](https://arxiv.org/pdf/2610.14780#page=8).
+Across the 18 C++ and Python logs used for the tour comparison, the solvers found **[5,895 distinct alternatives to the official tours](results/comparison.csv)** on 715 graphs, including 170 on the 17 graphs left unsolved by all three configurations in [StructHCP, Table 5](https://arxiv.org/pdf/2610.14780#page=8).
 
 [中文](docs/zh.md) · [Run the solvers](#run-the-solvers) · [Per-graph results](results) · [Check the results](#check-the-results) · [How it works](docs/method.md)
+
+## Five full runs
+
+Each run started a new process from the same build ([e924f23](https://github.com/ShuraArmor/FHCP-1001/tree/e924f234136b37c1a8f1a9f7263ffa155dfa599d)) and used the original graph order. Per-graph times include internal retries. **5,004 of 5,005** solves finished within 10 seconds.
+
+| Run | Verified | Wall time | Median solve | Slowest solve | Extra attempts |
+|:--|--:|--:|--:|--:|--:|
+| 1 | 1,001 | 139.32 s | 23.953 ms | 13.836 s (#919) | 2 |
+| 2 | 1,001 | 139.00 s | 30.744 ms | 3.501 s (#931) | 0 |
+| 3 | 1,001 | 121.17 s | 25.662 ms | 3.848 s (#981) | 0 |
+| 4 | 1,001 | 105.27 s | 21.293 ms | 3.709 s (#931) | 0 |
+| 5 | 1,001 | 123.99 s | 25.140 ms | 4.211 s (#981) | 0 |
+
+Eight additional runs on 15 selected graphs verified **120/120** tours, including graphs 888 and 904, which had previously timed out. [Run data](results/repeats.csv) · [Replay and verification](docs/results.md#repeatability)
 
 ## Speed and coverage
 
 | Solver or submission | Solved / 1,001 | Coverage | Within 10 s | Median solve |
 |:--|--:|--:|--:|--:|
-| **[FHCP-1001 · C++ / CUDA](results/native-auto.csv)** | **1,001** | **100%** | **1,001** | **23.078 ms** |
+| **[FHCP-1001 · C++ / CUDA · 18622fa](results/native-auto.csv)** | **1,001** | **100%** | **1,001** | **23.078 ms** |
 | [FHCP-1001 · Python / Numba CUDA](results/python-gh.csv) | 1,001 | 100% | 964 | 269.199 ms |
 | [2016 competition winners · Cohen & Coudert](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) | 985 | 98.4% | — | — |
 | [Union of the three configurations below](https://arxiv.org/pdf/2610.14780#page=6) | 984 | 98.3% | — | — |
@@ -24,7 +38,7 @@ At benchmark revision [18622fa](https://github.com/ShuraArmor/FHCP-1001/tree/186
 
 ## Performance on the 17 hard instances
 
-C++ solved **17/17** with a median of **1.054 s** and a maximum of **3.156 s**. Python solved all 17 with a median of **11.291 s**. Both solvers used automatic period discovery on 8 of the [17 graphs](archive/evidence/StructHCP-table5-17.csv). The archive contains at least two verified alternatives for each of the 17.
+The 18622fa C++ benchmark solved **17/17** with a median of **1.054 s** and a maximum of **3.156 s**. Python solved all 17 with a median of **11.291 s**. Both solvers used automatic period discovery on 8 of the [17 graphs](archive/evidence/StructHCP-table5-17.csv). The archive contains at least two verified alternatives for each of the 17.
 
 ## Distinct Hamiltonian cycles
 
@@ -35,11 +49,11 @@ The [official archive](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-
 | C++ benchmark run | 675 | 675 | 16 |
 | Python benchmark run | 682 | 682 | 17 |
 | Both runs combined | 703 | 1,323 | 31 |
-| **All archived runs combined** | **715** | **5,895** | **170** |
+| **All 18 comparison logs** | **715** | **5,895** | **170** |
 
 ## Check the results
 
-Download the [FHCP graphs and solutions](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) into separate directories. The first two commands check the two benchmark runs. The third checks the previous shuffled Python run. Only the last command needs the official tours. These checks use Python 3.12 and the standard library.
+Download the [FHCP graphs and solutions](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) into separate directories. To verify the five full runs, follow the [replay instructions](docs/results.md#repeatability). The first two commands below check the earlier benchmark runs. The third checks the previous shuffled Python run. Only the last command needs the official tours. These checks use Python 3.12 and the standard library.
 
 ~~~sh
 python tools/verify_python.py /path/to/FHCP results/native-auto.jsonl.xz --fhcp --check-archive
@@ -69,6 +83,8 @@ python -m fhcp /path/to/FHCP --device cpu --out run.jsonl
 For CUDA use `requirements-cuda.txt` and `--device cuda`. The [five-worker benchmark](docs/reproduction.md#five-process-replay) reproduces the Python timing protocol.
 
 ## Algorithm
+
+When short subtours are dense, five workers exchange constraints at fixed conflict counts, then continue independently. In the district solver, each proper district needs at least two links to the rest of the graph. Enforcing this rule early eliminates many local choices before assembly. [Implementation notes](cpp/README.md#search-stability)
 
 The [C++](cpp/src/orbit.hpp) and [Python](fhcp/solver.py) solvers first propagate forced edges. When the remaining graph has a narrow boundary, they can track partial paths across it on the GPU. Two-edge cuts allow the solver to work on smaller pieces and join the paths back into one cycle.
 

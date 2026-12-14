@@ -1,6 +1,6 @@
 # C++ and CUDA solver
 
-The [C++ benchmark](../results/native-auto.csv) at [18622fa](https://github.com/ShuraArmor/FHCP-1001/tree/18622fa40a912987156b7257b1c4e40617dd8e35) uses automatic period discovery. The [fixed-period version](https://github.com/ShuraArmor/FHCP-1001/tree/5ac4f4c2e0003838d0c77e91f0294d164da6f844/cpp) and [v1.0.0](https://github.com/ShuraArmor/FHCP-1001/tree/v1.0.0/src) have separate [timing records](../docs/results.md).
+The [five full runs](../docs/results.md#repeatability) used [e924f23](https://github.com/ShuraArmor/FHCP-1001/tree/e924f234136b37c1a8f1a9f7263ffa155dfa599d). The [C++ benchmark](../results/native-auto.csv) at [18622fa](https://github.com/ShuraArmor/FHCP-1001/tree/18622fa40a912987156b7257b1c4e40617dd8e35) uses automatic period discovery. The [fixed-period version](https://github.com/ShuraArmor/FHCP-1001/tree/5ac4f4c2e0003838d0c77e91f0294d164da6f844/cpp) and [v1.0.0](https://github.com/ShuraArmor/FHCP-1001/tree/v1.0.0/src) have separate [timing records](../docs/results.md).
 
 ## Build and run
 
@@ -27,6 +27,17 @@ Choose a fresh output stem each time. The runner writes tours to the requested .
 | [rooms.hpp](src/rooms.hpp), [transit.hpp](src/transit.hpp) | Local traversals and connections between regions |
 | [periods.hpp](src/periods.hpp) | Discover compatible periods and verify their permutations |
 | [courses.hpp](src/courses.hpp) | Join periodic paths and search partially broken covers |
+| [pool.hpp](src/pool.hpp), [signals3.hpp](src/signals3.hpp) | Batched conflict exchange and path closure |
+| [clauses.hpp](src/clauses.hpp), [waves.hpp](src/waves.hpp) | Watched literals and SAT propagation |
+| [districts.hpp](src/districts.hpp) | Border constraints and reconstruction of connected district choices |
+
+## Search stability
+
+A forced path exposes two endpoints. Two links between the same pair of paths close a subtour if other paths remain. For pieces where each endpoint needs one more link and the maximum remaining degree exceeds 12, the solver enumerates these forbidden pairs. It divides their count by the number of exposed endpoints.
+
+At a ratio of 0.38 or higher, five workers share learned constraints after batches of 80, 100, 125 and 156 conflicts. Each worker imports the completed batches in lane order, then explores independently for up to 6,400 more conflicts. A ratio above 0.45 selects the original initial activities. The intermediate range uses a common seed offset of 216. These thresholds and schedules were tuned on FHCP. The original asynchronous search can use the remaining attempt budget.
+
+The district solver applies a cut constraint before enumerating local paths. For each boundary wire, it requires at least one of the other wires to be active. Together these clauses force at least two crossings. A boundary of exactly two wires forces both. The final cycle is checked on the original graph.
 
 ## Automatic periods
 
