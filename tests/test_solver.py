@@ -104,7 +104,7 @@ class GraphTests(unittest.TestCase):
         until = perf_counter() + 8
 
         def stalled_first(f, deadline, backend):
-            if backend == "m22":
+            if backend == "mgh":
                 self.assertLess(deadline, until)
                 return None
             self.assertEqual(deadline, until)
@@ -117,7 +117,7 @@ class GraphTests(unittest.TestCase):
             patch("fhcp.solver.search", side_effect=stalled_first) as attempts,
         ):
             chosen = engine.piece(Field(g), until)
-        self.assertEqual([call.args[2] for call in attempts.call_args_list], ["m22", "cadical195"])
+        self.assertEqual([call.args[2] for call in attempts.call_args_list], ["mgh", "cadical195"])
         self.assertTrue(g.verify(g.tour(chosen)))
 
     def test_singleton_path_and_cuts(self):

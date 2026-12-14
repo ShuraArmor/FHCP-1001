@@ -9,6 +9,7 @@ int main(int argc,char**argv){
  for(int i=1;g.read(in,i);i++){
     auto t=Clock::now();
     auto elapsed=[&](){return chrono::duration<double,milli>(Clock::now()-t).count();};
+    vector<array<int,3>> periods;
     V path;string branch;int attempts=0,imports=0,work=0;
     mt19937 rng(20261213);
     while(attempts<3&&elapsed()<10500&&path.empty()){
@@ -27,9 +28,11 @@ int main(int argc,char**argv){
        }
        attempts++;imports+=runner.stats.imports;work+=runner.stats.lessons;
        branch=runner.branch;
+       if(!path.empty())periods=move(runner.periods);
     }
     double ms=elapsed();hits+=!path.empty()&&ms<=15000;
-    cout<<i<<" "<<branch<<" "<<fixed<<setprecision(6)<<ms<<" "<<attempts<<" 0 0 "<<imports<<" "<<work;
+    cout<<i<<" "<<branch<<" "<<fixed<<setprecision(6)<<ms<<" "<<attempts<<" "<<periods.size()<<" "<<imports<<" "<<work;
+    for(auto [regions,length,ret]:periods)cout<<" "<<regions<<" "<<length<<" "<<ret;
     for(int v:path)cout<<" "<<v;
     cout<<endl;
     if(i%200==0||i==1001)cerr<<i<<" hits="<<hits<<" s="<<chrono::duration<double>(Clock::now()-begin).count()<<endl;

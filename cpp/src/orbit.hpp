@@ -14,6 +14,7 @@ struct Engine{
  Clock::time_point start;
  int width=0,depth=0,passes=0,steps=0,visits=0,calls=0;
  string branch;
+ vector<array<int,3>> periods;
  double elapsed()const{return chrono::duration<double,milli>(Clock::now()-start).count();}
  V tree(Field& f,bool quick=false){
     Reduced r(f);
@@ -37,10 +38,11 @@ struct Engine{
         int high=*max_element(x.freec.begin(),x.freec.end());
         if(high==4){
             Transit route(x);int work=0,scale=0;
-            if(route.valid&&route.all.n%10==0&&route.all.n>=10){
+            if(route.valid&&route.all.n<=PeriodSearch::maxRegions){
                 Courses z(route.all);
                 auto sol=z.solve(start+chrono::milliseconds(LIMIT_MS-75));
                 if(auto path=route.restore(sol);!path.empty()){
+                    periods.push_back({z.n,z.pLength,z.bReturn});
                     branch="courses";stats.lessons+=z.trials;
                     return path;
                 }

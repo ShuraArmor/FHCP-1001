@@ -1,6 +1,6 @@
 # Regional transition systems
 
-> Historical C++ experiment. Use the [matching source tree](https://github.com/ShuraArmor/FHCP-1001/tree/e121758d0c572e2d153d5a1078ad4543231e99f8) for the commands and timings below.
+The current [C++](../cpp/src/periods.hpp) and [Python](../fhcp/periods.py) implementations derive the periods from the input. The [archived experiments](../archive) below used a [fixed-period C++ implementation](https://github.com/ShuraArmor/FHCP-1001/tree/e121758d0c572e2d153d5a1078ad4543231e99f8).
 
 ## What the program does
 
@@ -12,7 +12,13 @@ On suitable pieces, [RoomSet](https://github.com/ShuraArmor/FHCP-1001/blob/e1217
 
 ## Why the period matters
 
-For some inputs the bipartite graph of outgoing and incoming ports is made of six-cycles. The two alternating matchings define complementary successor permutations P and B. [Courses](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/courses.hpp) searches for orientations with P^10 and B^14 equal to the identity and checks that the P-orbits have length ten. The numbers 10 and 14 are development choices. The assignment is recomputed for each graph.
+For some inputs, outgoing and incoming ports form a bipartite graph of alternating six-cycles. Each has two matchings. A direction bit selects one matching for permutation P and its complement for B.
+
+1. Try uniform P orbit lengths in ascending order. A length must divide the total number of traversal states. Each orbit fixes the direction bits along its path.
+2. Keep the shortest feasible length. Try common return times for B in ascending order, allowing every divisor as an orbit length. Solve P and B jointly so the first P witness does not lock in a particular orientation.
+3. Check exact P lengths and the least common multiple of the B lengths. Use the discovered P length to measure coverage and to decide whether three-way joins can reach one cycle.
+
+The [bounded search](../cpp/README.md#automatic-periods) found (10, 14) on all 18 [C++ periodic cases](../results/native-auto.csv). Six alternative traversals per region are a structural condition of this branch. In the [original experiment](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/courses.hpp), 10 and 14 were fixed parameters.
 
 A local three-way switch exchanges successors on three tails. If those tails belong to distinct cycles, cutting their three outgoing arcs and reconnecting them cyclically gives one cycle. Each such step reduces the count by two. Hence 21 cycles can become one in ten successful switches. A fixed 14-cycle cover cannot become one using only three-way switches, since a three-cycle preserves permutation sign. The solver therefore also tries partitions that preserve some periodic orbits while breaking others. This involves explicit backtracking and conflict learning.
 

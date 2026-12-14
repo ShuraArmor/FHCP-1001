@@ -1,6 +1,6 @@
 # C++ and CUDA solver
 
-This is the [revised engine](https://github.com/ShuraArmor/FHCP-1001/tree/e121758d0c572e2d153d5a1078ad4543231e99f8/src) with a Windows build script and a Python standard-library runner. It produced the [current native results](../results/native.csv). The original [v1.0.0](https://github.com/ShuraArmor/FHCP-1001/tree/v1.0.0/src) timings belong to a different revision.
+The [current C++ benchmark](../results/native-auto.csv) uses automatic period discovery. The [fixed-period version](https://github.com/ShuraArmor/FHCP-1001/tree/5ac4f4c2e0003838d0c77e91f0294d164da6f844/cpp) and [v1.0.0](https://github.com/ShuraArmor/FHCP-1001/tree/v1.0.0/src) have separate [timing records](../docs/results.md).
 
 ## Build and run
 
@@ -15,7 +15,7 @@ python cpp/run.py D:\FHCP --out out/native.jsonl
 python tools/verify_python.py D:\FHCP out/native.jsonl --fhcp --csv out/native.csv
 ~~~
 
-Choose a new output file each time. [run.py](run.py) packs the graphs in a temporary directory, launches one process with passive OpenMP waiting, converts zero-based tours to one-based JSONL and checks the edges against the input. The native process reads a stream of graphs, with no filenames or official solutions. Keep the three .cuh files in src for runtime compilation.
+Choose a fresh output stem each time. The runner writes tours to the requested .jsonl file and process wall time to a sibling .json file. [run.py](run.py) packs the graphs in a temporary directory, launches one process with passive OpenMP waiting, converts zero-based tours to one-based JSONL and checks the edges against the input. The native process reads a stream of graphs, with no filenames or official solutions. Keep the three .cuh files in src for runtime compilation.
 
 ## Source map
 
@@ -25,6 +25,17 @@ Choose a new output file each time. [run.py](run.py) packs the graphs in a tempo
 | [field.hpp](src/field.hpp), [cuts.hpp](src/cuts.hpp) | Forced edges and two-edge cuts |
 | [device.hpp](src/device.hpp), [region.cuh](src/region.cuh) | GPU buffers, compilation and boundary transitions |
 | [rooms.hpp](src/rooms.hpp), [transit.hpp](src/transit.hpp) | Local traversals and connections between regions |
-| [courses.hpp](src/courses.hpp) | Periodic transitions and merging cycles |
+| [periods.hpp](src/periods.hpp) | Discover compatible periods and verify their permutations |
+| [courses.hpp](src/courses.hpp) | Join periodic paths and search partially broken covers |
 
-The C++ periodic branch tests lengths 10 and 14. [Python](../fhcp/periods.py) derives candidate lengths from the graph. The two versions also use different search schedules. Both use explicit search with limits. A missing tour leaves the instance undecided.
+## Automatic periods
+
+One bit per alternating six-cycle selects between two matchings. The search finds the shortest feasible uniform cycle length for P, then the least common return time for its complement B, re-solving both orientations together. The C++ implementation uses CPU enumeration and its own SAT engine. The CUDA kernels handle the other boundary and frontier calculations.
+
+Both searches check periods from 1 through 16 on networks with up to 300 regions. C++ caps enumeration at 65,536 simple orbits per length and SAT at 50,000 conflicts per candidate. If a limit interrupts discovery, the solver can fall back to other methods. The `periods` field records restored components on the successful attempt. The closure of the final tour is checked on the original graph.
+
+The [native test](../tests/test_native_periods.py) compares the C++ results with exhaustive orientations on synthetic networks. Run it with the Python dependencies and g++ with OpenMP support from the repository root.
+
+~~~powershell
+python -m unittest discover -s tests -p test_native_periods.py
+~~~

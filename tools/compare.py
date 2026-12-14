@@ -23,7 +23,7 @@ ARCHIVE = ROOT / "archive"
 sys.path.insert(0, str(ARCHIVE / "tools"))
 from tours import convert  # noqa: E402
 
-ORIGINAL, SHUFFLED = "frontier-original", "frontier-shuffled"
+NATIVE, PYTHON = "native-auto", "python-gh"
 
 
 def canonical(path, n, edges):
@@ -98,21 +98,23 @@ def rows(graphs, official):
                 inverse[int(v)] if j else int(v) + 1 for v in fields[8:]
             ]
         tours = {k: canonical(list(q), n, edges) for k, q in inputs.items()}
-        py = {v for k, v in tours.items() if k not in {"native", "v1", "v1_permuted"}}
-        current_py = {tours[ORIGINAL], tours[SHUFFLED]}
-        cpp = {tours["v1"], tours["v1_permuted"]}
+        # Names come from the checksum manifest. Keep the previous published
+        # result reproducible separately from the two replacement runs.
+        old = {v for k, v in tours.items() if k not in {NATIVE, PYTHON}}
+        cpp = {tours[k] for k in ("v1", "v1_permuted", "native", NATIVE)}
+        py = {v for k, v in tours.items() if k not in {"v1", "v1_permuted", "native", NATIVE}}
+        current = {tours[NATIVE], tours[PYTHON]}
         yield dict(
             graph=i,
             vertices=n,
             hard17=int(i in hard),
-            python_original=int(tours[ORIGINAL] != ref),
-            python_shuffled=int(tours[SHUFFLED] != ref),
-            native=int(tours["native"] != ref),
-            python_pair=len(current_py - {ref}),
-            current=len((current_py | {tours["native"]}) - {ref}),
+            native=int(tours[NATIVE] != ref),
+            python_original=int(tours[PYTHON] != ref),
+            current=len(current - {ref}),
             all_python=len(py - {ref}),
-            previous=len((py | cpp) - {ref}),
-            combined=len(set(tours.values()) - {ref}),
+            all_native=len(cpp - {ref}),
+            previous=len(old - {ref}),
+            combined=len((py | cpp) - {ref}),
         )
 
 

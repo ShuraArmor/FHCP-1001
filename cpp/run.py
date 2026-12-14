@@ -35,7 +35,9 @@ def main():
     files = [f"graph{i}.hcp" for i in args.ids or range(1, 1002)]
     if len(files) != len(set(files)):
         parser.error("Duplicate graph IDs")
-    if args.out.exists():
+    if args.out.suffix != ".jsonl":
+        parser.error("Use a .jsonl output filename")
+    if args.out.exists() or args.out.with_suffix(".json").exists():
         parser.error("Choose a new output file")
     exe = ROOT / "build" / "complete.exe"
     if not exe.is_file():
@@ -57,10 +59,15 @@ def main():
                 check=True,
                 env=dict(os.environ, OMP_WAIT_POLICY="PASSIVE"),
             )
-        print(f"Native process wall time: {perf_counter() - start:.3f} s", flush=True)
+        wall = perf_counter() - start
+        print(f"Native process wall time: {wall:.3f} s", flush=True)
         with log.open() as lines, args.out.open("x", encoding="utf8") as out:
             for pos, (name, line) in enumerate(zip(files, lines, strict=True), 1):
-                number, branch, ms, attempts, _, _, _, _, *path = line.split()
+                number, branch, ms, attempts, count, _, _, *tail = line.split()
+                offset = 3 * int(count)
+                if offset < 0 or offset > len(tail):
+                    raise ValueError(f"Invalid period record for {name}")
+                path = tail[offset:]
                 if int(number) != pos:
                     raise ValueError(f"Unexpected graph position {number}")
                 row = dict(
@@ -72,10 +79,32 @@ def main():
                     status="solved" if path else "unknown",
                     cycle=[int(v) + 1 for v in path] or None,
                 )
+                if offset:
+                    row["periods"] = [
+                        dict(
+                            regions=int(tail[j]),
+                            p_length=int(tail[j + 1]),
+                            b_return=int(tail[j + 2]),
+                            restored=True,
+                        )
+                        for j in range(0, offset, 3)
+                    ]
                 print(json.dumps(row, separators=(",", ":")), file=out)
     rows = verify(args.graphs, [args.out], set(files), allow_incomplete=True)
     hits = sum(r["status"] == "solved" for r in rows.values())
     print(f"{hits}/{len(files)} verified")
+    metadata = dict(
+        device="cuda",
+        workers=1,
+        native_process_wall_seconds=wall,
+        source="cpp/src",
+        omp_wait_policy="PASSIVE",
+        input="original" if args.ids is None else args.ids,
+        verified=hits,
+    )
+    with args.out.with_suffix(".json").open("x", encoding="utf8", newline="\n") as f:
+        json.dump(metadata, f, indent=2)
+        f.write("\n")
     return int(hits != len(files))
 
 

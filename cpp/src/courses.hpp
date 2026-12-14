@@ -1,80 +1,28 @@
 #pragma once
 #include "transit.hpp"
+#include "periods.hpp"
 #include <omp.h>
 struct Courses{
  const Routes& r;
- int n,m,vars=0;
- V group,sign,P,B,part;
+ int n,m,pLength=0,bReturn=0;
+ V P,B,part;
  vector<V> triples,periods,components;
  vector<pair<int,V>> modes;
- Courses(const Routes& src):r(src),n(src.n),m(6*n),group(m,-1),sign(m),P(m),B(m),part(m,-1){}
- bool orient(Tm::time_point until){
-    for(int x=0;x<m;x++)for(int d:{0,1})if(r.adj[d][x][1]<0)return false;
-    for(int i=0;i<m;i++)if(group[i]<0){
-       V tri={i};group[i]=vars;
-       for(int j=0;j<int(tri.size());j++){
-          int a=tri[j],b=r.adj[0][a][sign[a]];
-          int v=r.adj[1][b][0]^r.adj[1][b][1]^a;
-          if(v==i)break;
-          if(group[v]>=0)return false;
-          group[v]=vars;sign[v]=(r.adj[0][v][0]==b);tri.push_back(v);
-       }
-       if(tri.size()!=3)return false;
-       triples.push_back(tri);vars++;
-    }
-    // One bit per alternating six-cycle assigns two complementary permutations.
-    // Require all permutation orbits to close after 10 and 14 steps respectively.
-    int total=vars;
-    vector<V> rules;
-    V state(vars,-1),seen(m),path;
-    for(int d:{0,1}){
-       int k=d?14:10;
-       vector<V> cover(m);
-       auto rec=[&](auto&& self,int start,int x)->void{
-          path.push_back(x);seen[x]=1;
-          int g=group[x],old=state[g];
-          for(int j=0;j<2;j++)if(old<0||j==old){
-             int u=r.adj[0][x][j^sign[x]^d];state[g]=j;
-             if(u==start&&k%int(path.size())==0){
-                int h=2*total++;
-                for(int a:path){
-                   cover[a].push_back(h);
-                   rules.push_back({h+1,2*group[a]+state[group[a]]});
-                }
-             }else if(u>start&&!seen[u]&&int(path.size())<k)self(self,start,u);
-          }
-          state[g]=old;path.pop_back();seen[x]=0;
-       };
-       for(int i=0;i<m;i++)rec(rec,i,i);
-       for(auto& c:cover){if(c.empty())return false;rules.push_back(move(c));}
-    }
-    Waves y(total,42,1);
-    for(auto& l:rules){
-       int id=y.add(l);if(l.size()==1&&!y.yes(l[0]))y.setlit(l[0],id);
-    }
-    for(int j=0;j<vars;j++)y.activity[j]+=2,y.up(j);
-    auto a=y.run(until);
-    if(a.empty())return false;
-    for(int i=0;i<m;i++){
-       P[i]=r.adj[0][i][sign[i]^a[group[i]]];
-       B[i]=r.adj[0][i][1^sign[i]^a[group[i]]];
-    }
-    for(int x=0;x<m;x++){
-       int v=x;for(int k=0;k<10;k++)v=P[v];if(v!=x)return false;
-       for(int k=0;k<14;k++)v=B[v];
-       if(v!=x)return false;
-    }
-    return true;
- }
+ explicit Courses(const Routes& src):r(src),n(src.n),m(6*n),part(m,-1){}
  bool partition(){
-    V seen(m),queue;
+    V seen(m);
     for(int x=0;x<m;x++)if(!seen[x]){
        V a;
        for(int j=x;!seen[j];j=P[j])a.push_back(j),seen[j]=1;
-       if(a.size()!=10)return false;
+       if(int(a.size())!=pLength)return false;
        periods.push_back(a);
     }
+    return true;
+ }
+ bool buildModes(Tm::time_point until){
+    V queue;
     for(int x=0;x<m;x++)if(part[x]<0){
+       if(components.size()>=15)return false;
        int i=components.size();queue={x};part[x]=i;
        for(int j=0;j<int(queue.size());j++){
           int v=queue[j];
@@ -85,10 +33,14 @@ struct Courses{
        components.push_back(queue);
        // All full-period covers of this component.
        V used(n),a;
+       // Short periods can give exponentially many component covers.
+       const size_t base=modes.size();
+       bool aborted=false;
        auto rec=[&](auto&& self)->void{
+          if(aborted||Tm::now()>=until){aborted=true;return;}
           int v=-1;
           for(int u:queue)if(!used[u/6]){v=u/6;break;}
-          if(v<0){modes.emplace_back(i,a);return;}
+          if(v<0){if(modes.size()-base>=4096)aborted=true;else modes.emplace_back(i,a);return;}
           for(int start=6*v;start<6*v+6;start++){
              int old=a.size(),w=start;
              while(!used[w/6]){used[w/6]=1;a.push_back(w);w=P[w];}
@@ -97,6 +49,7 @@ struct Courses{
           }
        };
        rec(rec);
+       if(aborted)return false;
     }
     return true;
  }
@@ -106,6 +59,7 @@ struct Courses{
     Sea sea(r,1);
     vector<pair<int,int>> ranked;
     for(int mask=1;mask<1<<h;mask++){
+       if((mask&127)==0&&Tm::now()>=until)return {};
        int count=__builtin_popcount(mask),size=0;
        for(int i=0;i<h;i++)if(mask>>i&1)size+=components[i].size()/6;
        int touched=0,inside=0,links=0;
@@ -163,9 +117,11 @@ struct Courses{
     unordered_set<string> known;
     auto rec=[&](auto&& self,int num)->bool{
        if(Tm::now()>until||known.size()>200000)return false;
-       string key;for(int i=0;i<h;i++)if(use[i])key+=char(i);
+       // A variable period can produce more than 256 orbits.
+       string key((h+7)/8,0);
+       for(int i=0;i<h;i++)if(use[i])key[i/8]|=char(1<<(i%8));
        if(!known.insert(key).second)return false;
-       if(num*10==n){
+       if(num*pLength==n){
           V path;int u=-1;
           for(int i=0;i<h;i++)if(use[i]){u=periods[i][0];break;}
           int v=u;do{path.push_back(v);v=next[v];}while(v!=u&&int(path.size())<n);
@@ -188,8 +144,12 @@ struct Courses{
     trials=known.size();return ans;
  }
  V solve(Tm::time_point until){
-    if(n<10||n>300||n%10||!orient(until)||!partition())return {};
-    if(n/10%2){auto a=join(until);if(!a.empty())return a;}
+    if(!PeriodSearch(r,until).discover(P,B,triples,pLength,bReturn)||!partition())return {};
+    // Every three-way switch removes two cycles. Even covers need broken orbits.
+    if(n%pLength==0 && (n/pLength)%2){
+        auto a=join(until);if(!a.empty())return a;
+    }
+    if(!buildModes(until))return {};
     return flexible(until);
  }
 };

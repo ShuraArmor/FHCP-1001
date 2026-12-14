@@ -2,7 +2,7 @@
 
 Current [Python](../fhcp) and [C++](../cpp) sources and [benchmark results](../results) live one level up. This folder preserves the evidence used for the earlier comparisons.
 
-- [results](results) holds older Python logs, the original native benchmark and six losslessly packed tour logs. The [alternative-cycle audit](../docs/results.md#counting-alternatives) uses the archived Python outputs and two full native runs.
+- [results](results) holds older Python logs, the original native benchmark and six losslessly packed tour logs. The [alternative-cycle audit](../docs/results.md#counting-alternatives) uses the archived Python outputs and two full native runs, along with the logs in [results](../results).
 - [evidence](evidence) contains the [17 graph IDs](evidence/StructHCP-table5-17.csv), relabeling tests, frozen controls, region tables and certificates. Some tables are repeated to preserve the checksums of the original experiment.
 - [experiments/gpu](experiments/gpu) contains the separate period-orientation experiment.
 

@@ -104,13 +104,14 @@ class Solver:
                             self.branch = "transit"
                             return result
         if f.high == 4:
-            # Vertex order can make MiniSat stall on a sibling of an already
-            # solved periodic component. Reserve time for a different search.
+            # Use MiniSatGH for this bounded edge search. MiniSat22 crashed
+            # in solve_limited here during a Windows full-set run. Keep time
+            # for CaDiCaL when a component stalls under a new vertex order.
             now = perf_counter()
             if now >= until:
                 return
             cutoff = now + min(5.0, (until - now) / 2)
-            if path := search(f, cutoff, "m22"):
+            if path := search(f, cutoff, "mgh"):
                 return path
         if perf_counter() < until:
             return search(f, until, "cadical195")

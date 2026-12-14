@@ -17,7 +17,8 @@ For CPU use `requirements.txt` and `--device cpu`. The CUDA configuration was te
 ~~~powershell
 python -m fhcp D:\FHCP --device cuda --seconds 90 --out run.jsonl
 python tools/verify_python.py D:\FHCP run.jsonl
-python tools/verify_python.py D:\FHCP results/frontier-original.jsonl.xz --fhcp --check-archive --csv verified.csv
+python tools/verify_python.py D:\FHCP results/python-gh.jsonl.xz --fhcp --check-archive --csv verified.csv
+python tools/verify_python.py D:\FHCP results/frontier-original.jsonl.xz --fhcp
 python tools/verify_python.py D:\FHCP results/frontier-shuffled.jsonl.xz --fhcp --check-archive
 python -m unittest discover -s tests
 ~~~
@@ -41,15 +42,16 @@ The **worker wall time** in `run.json` runs from launching workers through waiti
 
 | Run | Verified / unknown / missing | Worker wall time | Logged cycles |
 |---|---:|---:|---|
-| [Current original order](../results/frontier-original.json) | 1,001 / 0 / 0 | 314.77 s | [JSONL](../results/frontier-original.jsonl.xz) |
-| [Current shuffled and canonicalized](../results/frontier-shuffled.json) | 1,001 / 0 / 0 | 301.69 s | [JSONL](../results/frontier-shuffled.jsonl.xz) |
+| [MiniSatGH original order](../results/python-gh.json) | 1,001 / 0 / 0 | 370.10 s | [JSONL](../results/python-gh.jsonl.xz) |
+| [Previous original order](../results/frontier-original.json) | 1,001 / 0 / 0 | 314.77 s | [JSONL](../results/frontier-original.jsonl.xz) |
+| [Previous shuffled and canonicalized](../results/frontier-shuffled.json) | 1,001 / 0 / 0 | 301.69 s | [JSONL](../results/frontier-shuffled.jsonl.xz) |
 | [Earlier original-order repeat](../archive/results/replay.json) | 1,001 / 0 / 0 | 241.98 s | [JSONL](../archive/results/replay.jsonl.xz) |
 | [Before the fix, interrupted](../archive/results/shuffled-1.json) | 945 / 3 / 53 | 301.92 s | [JSONL](../archive/results/shuffled-1.jsonl.xz) |
 | [Before the fix, full rerun](../archive/results/shuffled-2.json) | 998 / 3 / 0 | 386.14 s | [JSONL](../archive/results/shuffled-2.jsonl.xz) |
 
 ### Rechecking a narrow frontier after splitting
 
-The two current runs use the same worker assignments, graph order and options as the corresponding earlier runs. All five workers in each run exited successfully. For each shuffled input, the CLI reverses canonicalization and the test permutation before storing the tour. The verification commands above check every stored edge on the original graph.
+The two frontier runs use the same worker assignments, graph order and options as the corresponding earlier runs. All five workers in each run exited successfully. For each shuffled input, the CLI reverses canonicalization and the test permutation before storing the tour. The verification commands above check every stored edge on the original graph.
 
 The earlier solver tried a linear ordering on the whole graph. Below a two-edge cut it switched directly to region elimination or Boolean search. On graphs 662, 835 and 978 the expensive step was in a component of 829 vertices. These components have different edges. A narrow linear order exists for each even though the whole graph failed that test.
 
@@ -85,6 +87,17 @@ Strict verification requires one valid tour per requested graph. `--allow-incomp
 
 `--fhcp` compares the full ordered graph stream with [the original input digest](../results/input_hash.txt). `--check-archive` compares the bundled results to [the checksum list](../results/checksums.sha256). These checks detect file changes relative to the recorded digests. The verifier reads recorded times and cannot independently establish how long the original process ran.
 
+### Windows replay audit
+
+During a clean replay of [5ac4f4c](https://github.com/ShuraArmor/FHCP-1001/tree/5ac4f4c2e0003838d0c77e91f0294d164da6f844), one of five workers exited with Windows status 3221225477 in PySAT MiniSat22 `solve_limited` after writing 40 graphs. The other four completed. The [run metadata](../archive/results/replay-interrupted.json) records the failed process. The verifier counted 840 valid tours, 161 missing and zero explicit unknowns. No records from this interrupted replay enter the results table or the alternative counts.
+
+The bounded edge search on degree-four components now uses MiniSatGH before CaDiCaL. The separate reduced transit search still uses MiniSat22. This change avoids the observed failing call in the edge search. The replacement original-order run verified 1,001 tours. The six-graph shuffled regression below covers the two interruption points and earlier timeout cases. The earlier original and shuffled frontier results correspond to [5ac4f4c](https://github.com/ShuraArmor/FHCP-1001/tree/5ac4f4c2e0003838d0c77e91f0294d164da6f844).
+
+~~~powershell
+python -m fhcp D:\FHCP --ids 801 485 662 835 978 960 --scramble 20261214 --canonical --device cuda --out regression.jsonl
+python tools/verify_python.py D:\FHCP regression.jsonl --ids 801 485 662 835 978 960
+~~~
+
 ## Automatic period discovery
 
 For a network with six local paths per region, the solver checks whether the allowed transitions form alternating six-cycles. Each such cycle gives a choice between two orientations. One choice defines the successors for P. Its complement defines the successors for B.
@@ -99,17 +112,17 @@ The optional `periods` field records each plan's region count, `p_length`, `b_re
 
 ## Recorded Python runs
 
-The current [original-order run](../results/frontier-original.csv), the [previously published automatic-period run](../archive/results/auto-periods.csv) and the [earlier fixed-period run](../archive/results/python.csv) each used five independent processes sharing one GPU. Each process received graph IDs in descending order with the same remainder modulo five. Each graph was submitted once with a 90-second soft deadline. The reported times include preprocessing, JIT work inside the solve, search, transfers and reconstruction. They exclude file I/O, engine construction and final verification. Timing checks occur between operations, so this is a soft limit. Simultaneous runs contend for the same hardware. The sum of these times is not wall time.
+The earlier [original-order run](../results/frontier-original.csv), the [previously published automatic-period run](../archive/results/auto-periods.csv) and the [earlier fixed-period run](../archive/results/python.csv) each used five independent processes sharing one GPU. Each process received graph IDs in descending order with the same remainder modulo five. Each graph was submitted once with a 90-second soft deadline. The reported times include preprocessing, JIT work inside the solve, search, transfers and reconstruction. They exclude file I/O, engine construction and final verification. Timing checks occur between operations, so this is a soft limit. Simultaneous runs contend for the same hardware. The sum of these times is not wall time.
 
 In the previously published automatic-period run, the 18 networks solved with period discovery had 70 regions (10 graphs), 140 regions (7 graphs) or 210 regions (1 graph). All returned the same pair. An earlier attempt stopped in one worker without a diagnostic. That worker's 201 graphs passed on retry. The archive contains a fresh five-process run from start to finish.
 
 ## Checking the 18 periodic cases
 
-The [current original](../results/frontier-original.csv) and [shuffled](../results/frontier-shuffled.csv) CUDA runs both recorded (10, 14) for the same 18 graphs. The earlier [CPU](../archive/results/auto-cpu18.jsonl.xz) and [shuffled CUDA](../archive/results/auto-shuffled18.jsonl.xz) subset archives agree on the graph IDs and period pairs. Those subset timings predate the change to component solving.
+The [previous original](../results/frontier-original.csv) and [shuffled](../results/frontier-shuffled.csv) CUDA runs both recorded (10, 14) for the same 18 graphs. The earlier [CPU](../archive/results/auto-cpu18.jsonl.xz) and [shuffled CUDA](../archive/results/auto-shuffled18.jsonl.xz) subset archives agree on the graph IDs and period pairs. Those subset timings predate the change to component solving.
 
-An earlier SAT schedule timed out on shuffled graph 761 after restoring its periodic component. The remaining component had 829 vertices. The solver now tries a narrow frontier on eligible pieces before SAT. For degree-four components that reach SAT, it gives MiniSat at most five seconds or half the remaining budget, whichever is shorter, then tries CaDiCaL if needed.
+An earlier SAT schedule timed out on shuffled graph 761 after restoring its periodic component. The remaining component had 829 vertices. The solver now tries a narrow frontier on eligible pieces before SAT. For degree-four components that reach SAT, it gives MiniSatGH at most five seconds or half the remaining budget, whichever is shorter, then tries CaDiCaL if needed.
 
-The commands select the 18 graphs from the current full run and verify the newly generated tours. The final two commands verify the older subset archives.
+The commands select the 18 graphs from the frontier run and verify the newly generated tours. The final two commands verify the older subset archives.
 
 ~~~powershell
 $ids = Import-Csv results/frontier-original.csv |
