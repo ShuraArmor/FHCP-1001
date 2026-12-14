@@ -21,9 +21,7 @@ class BenchmarkTests(unittest.TestCase):
         self.graph = self.root / "graph1.hcp"
         self.graph.write_text("DIMENSION : 3\nEDGE_DATA_SECTION\n1 2\n2 3\n3 1\n-1\n")
         self.log = self.root / "sample.jsonl"
-        self.row = dict(
-            file=self.graph.name, status="solved", seconds=0.25, cycle=[1, 2, 3]
-        )
+        self.row = dict(file=self.graph.name, status="solved", seconds=0.25, cycle=[1, 2, 3])
 
     def command(self, *args):
         return subprocess.run(
@@ -90,9 +88,7 @@ class BenchmarkTests(unittest.TestCase):
                 verify_python.check_archive()
 
     def test_partial_run_never_counts_missing_or_unknown_as_solved(self):
-        unknown = dict(
-            self.row, file="graph2.hcp", status="unknown", cycle=None, seconds=90
-        )
+        unknown = dict(self.row, file="graph2.hcp", status="unknown", cycle=None, seconds=90)
         self.log.write_text(json.dumps(self.row) + "\n" + json.dumps(unknown) + "\n")
         self.assertNotEqual(self.command("2", "3").returncode, 0)
         result = self.command("2", "3", "--allow-incomplete")
@@ -106,9 +102,7 @@ class BenchmarkTests(unittest.TestCase):
     def test_work_distribution(self):
         batches = partitions()
         self.assertEqual(len(batches), 5)
-        self.assertEqual(
-            sorted(i for batch in batches for i in batch), list(range(1, 1002))
-        )
+        self.assertEqual(sorted(i for batch in batches for i in batch), list(range(1, 1002)))
         for j, batch in enumerate(batches):
             self.assertEqual(batch, sorted(batch, reverse=True))
             self.assertTrue(all(i % 5 == j for i in batch))

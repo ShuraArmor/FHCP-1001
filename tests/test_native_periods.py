@@ -26,9 +26,7 @@ class NativePeriodTests(unittest.TestCase):
                     # Alternate the link order to exercise orientation signs.
                     a, c = choices
                     rows.append(f"{c} {a}" if i % 2 else f"{a} {c}")
-                examples.append(
-                    ("\n".join(rows), (p, b) if max(p, b) <= limit else (0, 0))
-                )
+                examples.append(("\n".join(rows), (p, b) if max(p, b) <= limit else (0, 0)))
         with TemporaryDirectory() as tmp:
             exe = Path(tmp) / "check.exe"
             run(

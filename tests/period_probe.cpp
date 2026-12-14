@@ -6,9 +6,10 @@ int main() {
     while (cin >> n >> limit) {
         Routes net;
         net.init(n);
-        for (int i = 0; i < 6*n; ++i) {
+        for (int i = 0; i < 6 * n; ++i) {
             int a, b;
-            if (!(cin >> a >> b) || !net.link(i, a) || !net.link(i, b)) return 1;
+            if (!(cin >> a >> b) || !net.link(i, a) || !net.link(i, b))
+                return 1;
         }
         int length = 0, ret = 0;
         V p, b;
@@ -26,9 +27,11 @@ int main() {
             return 2;
         V seen(n);
         for (int i = 0; i < n; ++i) {
-            int v = path[i], w = path[(i+1)%n];
-            if (v < 0 || v >= 6*n || seen[v/6]++) return 3;
-            if (net.adj[0][v][0] != w && net.adj[0][v][1] != w) return 4;
+            int v = path[i], w = path[(i + 1) % n];
+            if (v < 0 || v >= 6 * n || seen[v / 6]++)
+                return 3;
+            if (net.adj[0][v][0] != w && net.adj[0][v][1] != w)
+                return 4;
         }
         cout << length << " " << ret << "\n";
     }
