@@ -1,6 +1,8 @@
-# FHCP-1001
+# I guided AI to develop a solver that cracked all 1,001 FHCP graphs
 
-**In 94.55 seconds of total solver time, FHCP-1001 solved all 1,001 challenge graphs, including the 17 that three other solvers collectively missed.** An independent checker verified every Hamiltonian cycle against the original graph, down to the closing edge.
+**1,001 verified cycles in 94.55 seconds of solver time.** Our [median solve time](results/all_runs.csv) was **17.832 ms**. The [published medians](https://arxiv.org/pdf/2610.14780#page=6) were roughly **151× ours** for StructHCP (2.69 s) and **238× ours** for Cut-set CEGAR (4.24 s).
+
+I worked with OpenAI Codex to build FHCP-1001. We solved **16 more graphs** than the [2016 competition winners](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/). The timing ratios compare separate runs on different hardware, each over the graphs that method solved.
 
 [The AI collaboration](#how-i-worked-with-ai-to-solve-all-1001-graphs) · [Verify the cycles](#verify-without-a-gpu) · [Reproduce the runs](docs/reproduction.md) · [Algorithm](docs/method.md) · [Audit the solver](docs/audit.md) · [中文说明](docs/zh.md)
 
@@ -15,15 +17,15 @@
 | [Cut-set CEGAR](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.SAT.2025.24) · all | 937 | 93.6% | 64 | 563 | 4.24 s |
 | [StructHCP](https://arxiv.org/abs/2610.14780) | 826 | 82.5% | 175 | 617 | 2.69 s |
 
-**FHCP-1001 covered 16 more graphs than the competition winner and 17 more than the three-solver union.** The [17 graphs](evidence/StructHCP-table5-17.csv) took **20.21 s combined** in our original run. The slowest of those 17 took **2.53 s**.
+The [17 graphs](evidence/StructHCP-table5-17.csv) that all three solvers missed took FHCP-1001 **20.21 seconds combined**. The slowest took 2.53 seconds.
 
-The [official result](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) records a historical submission. The [StructHCP preprint, Tables 1 and 5](https://arxiv.org/pdf/2610.14780#page=6) supplies the three configurations, their union, timing profiles and remaining cases. A union counts a graph if any member solved it. The 1,800 s cutoff in the SAT studies is a per-graph budget. Dashes mark missing or inapplicable timing data. Medians cover successful runs only. Hardware, timing boundaries and budgets differ, so the table supports a coverage comparison and gives timing context. It cannot establish a controlled speedup.
+The [StructHCP paper](https://arxiv.org/pdf/2610.14780#page=6) reports the three configurations and counts each graph once in their union. Of the two methods with timing data in Table 1, StructHCP had the lower median. Dashes mark unavailable or inapplicable figures.
 
 ## How I worked with AI to solve all 1,001 graphs
 
-*By ShuraArmor, with AI assistance from OpenAI Codex*
+I didn't major in math. A lot of the math here still goes over my head. I got into this because I was curious about emergence in complex systems. **Could a Hamiltonian cycle emerge on its own if you gave the graph the right rules?**
 
-**Could a Hamiltonian cycle emerge as a stable state of a dynamical system?** I pictured every edge carrying a value that changed as the whole graph evolved. If the system settled, the edges of one cycle would read 1 and all the others 0. A small random perturbation might lead to a different cycle. I wanted to know what rules could make that happen, and whether a GPU could let those interactions happen in parallel.
+I pictured every edge carrying a value that changed as the whole graph evolved. If the system settled, the edges of one cycle would read 1 and all the others 0. A small random perturbation might lead to a different cycle. I wanted to know what rules could make that happen, and whether a GPU could let those interactions happen in parallel.
 
 There was a catch. Give every vertex exactly two active edges and you can still end up with a dozen disconnected loops. Every vertex looks right. How could a choice in one corner of the graph respond to a loop closing somewhere else?
 
@@ -84,9 +86,9 @@ This local test includes timeouts in the medians. The first two rows used the sa
 
 Across [all 62 selected graphs](evidence/priority/paired_verified.csv), the full policy solved 62 and the weakened policy solved 37. The intervention changed several mechanisms together. It measures their combined contribution. The 17 cases also share structure. Nine reduce to matching 84-region tables, seven to isomorphic 140-region tables, and graph 960 to a 210-region system. These results leave generalization to new graph families open.
 
-## Scope and provenance
+## Further reading
 
-This is a benchmark-specific hybrid witness finder. It uses structural recognition, bounded search, constraint propagation, conflict learning and GPU dynamic programming. A failed attempt means unknown. We make no claim to solve the general Hamiltonian decision problem in polynomial time, prove nonexistence or establish a hardware-normalized world record.
+The solver looks for a cycle within a time budget. If it runs out of time, the question of whether a cycle exists stays open.
 
 [Haythorpe and Johnson](https://arxiv.org/abs/1702.02623) had already identified the Stedman origin of the difficult competition instances. We focus on recovering and exploiting regional structure directly from graph input. See [related work and limitations](docs/method.md).
 
