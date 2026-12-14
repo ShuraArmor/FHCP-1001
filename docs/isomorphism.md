@@ -2,7 +2,7 @@
 
 > Historical C++ experiment. Use the [matching source tree](https://github.com/ShuraArmor/FHCP-1001/tree/e121758d0c572e2d153d5a1078ad4543231e99f8) for the commands and timings below.
 
-The [v1.0.0 stress test](../evidence/audit/scrambled.csv) verified 997 of 1,001 cycles within 15 seconds each. It changed graph order, vertex IDs, edge order and endpoint order. Those changes preserve every undirected graph. A [separate replay](../evidence/audit/replay.csv) of the four misses succeeded without changing their edges. That gave us two things to check independently. Did the solver see the same structure? Did it have time to finish its search?
+The [v1.0.0 stress test](../archive/evidence/audit/scrambled.csv) verified 997 of 1,001 cycles within 15 seconds each. It changed graph order, vertex IDs, edge order and endpoint order. Those changes preserve every undirected graph. A [separate replay](../archive/evidence/audit/replay.csv) of the four misses succeeded without changing their edges. That gave us two things to check independently. Did the solver see the same structure? Did it have time to finish its search?
 
 ## Changes to the solver
 
@@ -22,14 +22,14 @@ In the same machine tests, a matching digest tells us that the solver received t
 
 | Input | Verified within 15 s | Sum | Slowest | Canonical inputs matching original |
 |:---|---:|---:|---:|---:|
-| [Original](../evidence/isomorphism/original/report.csv) | 1,001 / 1,001 | 128.42 s | 2.507 s | [Reference](../evidence/isomorphism/original/canonical.csv) |
-| [Historical permutation](../evidence/isomorphism/history/report.csv) | 1,001 / 1,001 | 117.08 s | 3.039 s | [1,001 / 1,001](../evidence/isomorphism/history/canonical.csv) |
-| [New permutation, seed 20261214](../evidence/isomorphism/fresh/report.csv) | 1,001 / 1,001 | 121.87 s | 7.002 s | [1,001 / 1,001](../evidence/isomorphism/fresh/canonical.csv) |
-| [Historical permutation, raw C++ input](../evidence/isomorphism/native/report.csv) | 1,001 / 1,001 | 84.75 s | 2.588 s | Normalization off |
+| [Original](../archive/evidence/isomorphism/original/report.csv) | 1,001 / 1,001 | 128.42 s | 2.507 s | [Reference](../archive/evidence/isomorphism/original/canonical.csv) |
+| [Historical permutation](../archive/evidence/isomorphism/history/report.csv) | 1,001 / 1,001 | 117.08 s | 3.039 s | [1,001 / 1,001](../archive/evidence/isomorphism/history/canonical.csv) |
+| [New permutation, seed 20261214](../archive/evidence/isomorphism/fresh/report.csv) | 1,001 / 1,001 | 121.87 s | 7.002 s | [1,001 / 1,001](../archive/evidence/isomorphism/fresh/canonical.csv) |
+| [Historical permutation, raw C++ input](../archive/evidence/isomorphism/native/report.csv) | 1,001 / 1,001 | 84.75 s | 2.588 s | Normalization off |
 
 All times in the table sum per-graph measurements or give the maximum over them. Totals include normalization and mapping back when enabled, all search attempts and device work. File I/O, generating test permutations, one-time setup and separate verification are excluded. Runs shared the development machine with other work. The comparison of interest is verified coverage, input equality and maximum time under the fixed scoring rule.
 
-For seed `3651876939008592220`, the SHA-256 of the complete input stream in both the [raw run](../evidence/isomorphism/native/run.txt) and the [run before normalization](../evidence/isomorphism/history/run.txt) matches the [original stress test](../evidence/audit/scrambled.txt). The raw run solved all 1,001 graphs on the first attempt. The numbers below include normalization and inverse mapping. All four earlier misses passed on the first attempt in this new full-set run.
+For seed `3651876939008592220`, the SHA-256 of the complete input stream in both the [raw run](../archive/evidence/isomorphism/native/run.txt) and the [run before normalization](../archive/evidence/isomorphism/history/run.txt) matches the [original stress test](../archive/evidence/audit/scrambled.txt). The raw run solved all 1,001 graphs on the first attempt. The numbers below include normalization and inverse mapping. All four earlier misses passed on the first attempt in this new full-set run.
 
 | Graph | Old stress test | New run with normalization |
 |---:|---:|---:|
@@ -39,11 +39,11 @@ For seed `3651876939008592220`, the SHA-256 of the complete input stream in both
 | 710 | timeout | 0.762 s |
 | 948 | 4.021 s | 0.238 s |
 
-A [separate regression](../evidence/isomorphism/relabel.csv) ran these five graphs with seeds 1 through 10. All **50/50** returned verified cycles on the first attempt. The maximum was 2.269 seconds including normalization and inverse mapping. These are 50 permutations of five known graphs.
+A [separate regression](../archive/evidence/isomorphism/relabel.csv) ran these five graphs with seeds 1 through 10. All **50/50** returned verified cycles on the first attempt. The maximum was 2.269 seconds including normalization and inverse mapping. These are 50 permutations of five known graphs.
 
 ## Reproduce
 
-Start at the repository root with the [documented build tools](reproduction.md#build-and-run) and the original graph directory in `$G`. The optional Python dependency is pinned to fix the permutation convention. Use a fresh output directory for every run.
+Start at the repository root with the [documented build tools](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/docs/reproduction.md#build-and-run) and the original graph directory in `$G`. The optional Python dependency is pinned to fix the permutation convention. Use a fresh output directory for every run.
 
 ~~~powershell
 python -m venv out/iso-env

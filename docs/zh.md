@@ -1,199 +1,73 @@
-# 我引导 AI 解出了 FHCP 全部 1,001 张图
+# 97.41 秒，解出 FHCP 全部 1,001 张图
 
-**Python 版在 FHCP 原序和重排测试中均通过 1,001/1,001，零超时。** [原序](../results/frontier-original.csv)和[重排后规范化](../results/frontier-shuffled.csv)两轮共返回 2,002 条路径，全部在原图上通过了验环。[此前超时的三张图](#三张超时图是怎么解决的)，这次重排后每张都在 1 秒内解出。
+**一张 GTX 1060，搭配 i7-8750H，覆盖率 100%。** C++ 版单图求解时间中位数为 **20.193 毫秒**，最慢一张用了 **3.212 秒**。[1,001 个哈密顿环](../results/native.jsonl.xz)全部通过独立验证。
 
-[2016 年竞赛冠军](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/)解出了 985 张，我们多解了 16 张。只用 Python 就能核验这两轮保存的全部路径。
+把 Python 和 C++ 历次存档合在一起，我们在 715 张图上找到了 **[5,033 个不同于官方参考解的环](../results/comparison.csv)**。其中 150 个来自 [StructHCP 论文表 5](https://arxiv.org/pdf/2610.14780#page=8) 中三种配置都没解出的那 17 张图。
 
-[English](../README.md) · [验证结果](#验证已保存的环) · [运行求解器](#运行-python-版) · [我和 AI 的研究手记](#我怎样和-ai-一起解完-1001-张图)
+[English](../README.md) · [C++ / CUDA 源码](../cpp) · [Python 源码](../fhcp) · [复核结果](#复核结果) · [算法说明](method.md)
 
-## 同一套 1,001 张图，谁解出了多少？
+## 覆盖率与速度
 
-| 实现或参赛成绩 | 解出 | 覆盖率 | 10 秒内解出 | 成功用时中位数 |
-|:---|---:|---:|---:|---:|
-| **[FHCP-1001 · 当前 Python + Numba CUDA](../results/frontier-original.csv)** | **1,001** | **100%** | **965** | **290.034 毫秒** |
-| [FHCP-1001 · C++ + CUDA 首版 v1.0.0](../results/all_runs.csv) | 1,001 | 100% | 1,001 | 17.832 毫秒 |
+| 求解器或参赛成绩 | 解出 / 1,001 | 覆盖率 | 10 秒内解出 | 单图用时中位数 |
+|:--|--:|--:|--:|--:|
+| **[FHCP-1001 · C++ / CUDA](../results/native.csv)** | **1,001** | **100%** | **1,001** | **20.193 毫秒** |
+| [FHCP-1001 · Python / Numba CUDA](../results/frontier-original.csv) | 1,001 | 100% | 965 | 290.034 毫秒 |
 | [2016 年竞赛冠军 Cohen 与 Coudert](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) | 985 | 98.4% | — | — |
-| [下列三种配置合计，按图去重](https://arxiv.org/pdf/2610.14780#page=6) | 984 | 98.3% | — | — |
-| [HCup · outside-mergecutset](https://arxiv.org/pdf/2610.14780#page=6) | 937 | 93.6% | — | — |
-| [Cut-set CEGAR · all](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.SAT.2025.24) | 937 | 93.6% | 563 | 4.24 秒 |
-| [StructHCP](https://arxiv.org/abs/2610.14780) | 826 | 82.5% | 617 | 2.69 秒 |
+| [下列三种配置合并去重](https://arxiv.org/pdf/2610.14780#page=6) | 984 | 98.3% | — | — |
+| HCup · outside-mergecutset | 937 | 93.6% | — | — |
+| Cut-set CEGAR · all | 937 | 93.6% | 563 | 4.24 秒 |
+| StructHCP | 826 | 82.5% | 617 | 2.69 秒 |
 
-最后三行的成绩和计时数据取自 [StructHCP 论文表 1](https://arxiv.org/pdf/2610.14780#page=6)。横线表示缺少数据或该项不适用。耗时中位数只统计各方法成功解出的图。各组的硬件、时限和计时方式不同，直接拿中位数相除，无法说明同等条件下能快多少倍。
+最后三行来自 [StructHCP 论文表 1](https://arxiv.org/pdf/2610.14780#page=6)。中位数只统计各方法解出的图。各项研究的硬件、时限和计时范围不同，无法据此推算同等条件下的加速倍数。横线表示缺少可比数据。
 
-## 两版的全库成绩
+[97.410 秒](../results/native.json)是 C++ 进程从启动到退出的用时，包含 CUDA 初始化和结果输出。输入打包在启动前完成，独立验环在退出后进行。逐图求解时间合计 94.846 秒。[Python 原序测试](../results/frontier-original.json)由五个进程共用一张显卡，整轮耗时 314.77 秒。[计时口径与历史成绩](results.md)
 
-| 版本与输入 | 验证通过 | 超时 | 10 秒内解出 | 单图中位数 | 最慢单图 | 逐图用时之和 | 实际等待时间 |
-|:---|---:|---:|---:|---:|---:|---:|---:|
-| [Python 原序](../results/frontier-original.csv) | 1,001/1,001 | 0 | 965 | 290.034 毫秒 | 38.003 秒 | 1,360.89 秒 | [314.77 秒](../results/frontier-original.json) |
-| [Python 重排后规范化](../results/frontier-shuffled.csv) | 1,001/1,001 | 0 | 971 | 353.312 毫秒 | 49.004 秒 | 1,234.95 秒 | [301.69 秒](../results/frontier-shuffled.json) |
-| [C++ 首版 v1.0.0 原序](../results/all_runs.csv) | 1,001/1,001 | 0 | 1,001 | 17.832 毫秒 | 3.467 秒 | 94.55 秒 | — |
-| [C++ 修订版重排后规范化](../evidence/isomorphism/fresh/report.csv) | 1,001/1,001 | 0 | 1,001 | 39.876 毫秒 | 7.002 秒 | 121.87 秒 | — |
+## 三种配置都没解出的 17 张图
 
-测试机器是 i7-8750H 和 GTX 1060 6 GB。Python 版用 5 个进程共享一张显卡，每图软时限 90 秒。**实际等待时间**从启动进程算到最后一个进程退出。逐图相加会重复计算并行运行的时间，所以原序用时相加有 1,360.89 秒，实际等了 314.77 秒。
+C++ 版 **17 张全部通过**，单图中位数 **1.015 秒**，最慢 **2.573 秒**。Python 版在原序和打乱后规范化的两轮测试中也都解出了这 17 张图。合并全部存档后，每张至少有两个不同于官方参考解的环。
 
-C++ 在同一台机器上逐图处理，按每图 15 秒内通过验环计分。原序测试中，C++ 首版有 999 张图更快。表中只列出 C++ 的逐图计时，整轮等待时间留空。两版重排都用了种子 `20261214`，Python 在五组内分别打乱题序，C++ 则一起打乱全库，实际输入顺序有差异。[计时细节](reproduction.md#five-process-replay)
+| 统计范围 | 找到其他解的图数 | 去重后的额外环数 | 其中来自 17 张难图 |
+|:--|--:|--:|--:|
+| 当前 C++ 版单次运行 | 673 | 673 | 16 |
+| 当前 Python 版原序与重排两轮 | 699 | 1,318 | 32 |
+| 以上三轮合并 | 709 | 1,945 | 46 |
+| **再合并历次存档** | **715** | **5,033** | **150** |
 
-## 三种方法都没解出的 17 张图，我们用了多久？
+[官方答案包](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/)每张图给出一个参考环。我们按原图的边集去重，换起点、反向走都算同一个环。5,033 是多轮实验的累计数，不能据此判断谁最先找到这些环，也不能推断每张图共有多少解。[统计规则与明细](results.md#counting-alternatives)
 
-[这 17 张图](../evidence/StructHCP-table5-17.csv)是[论文表 5](https://arxiv.org/pdf/2610.14780#page=8)中 HCup、Cut-set CEGAR 和 StructHCP 都没解出的题。下面的用时直接取自上面四轮全库记录。
+## 复核结果
 
-| 版本与输入 | 验证通过 | 10 秒内解出 | 单图中位数 | 最慢单图 | 逐图用时之和 |
-|:---|---:|---:|---:|---:|---:|
-| Python 原序 | 17/17 | 4 张 | 12.894 秒 | 38.003 秒（983 号） | 235.30 秒 |
-| Python 重排后规范化 | 17/17 | 7 张 | 10.679 秒 | 49.004 秒（944 号） | 219.25 秒 |
-| C++ 首版 v1.0.0 原序 | 17/17 | 17 张 | 0.822 秒 | 2.526 秒（788 号） | 20.21 秒 |
-| C++ 修订版重排后规范化 | 17/17 | 17 张 | 1.275 秒 | 2.525 秒（981 号） | 23.32 秒 |
-
-## 10 和 14 是怎么来的？
-
-早期版本把 10 和 14 写在了程序里。现在，[Python 求解器](../fhcp/periods.py)从区域之间的连接关系里找两套相互配合的走法。第一套要求每个小环一样长，第二套允许小环长短不一，只要走到某一步时，所有起点都能同时回到原位。CPU 和 GPU 都从 1 步开始试，最多试到 16 步。
-
-[原序](../results/frontier-original.csv)和[重排](../results/frontier-shuffled.csv)两轮中，走周期分支的都是同一批 18 张图。程序在每张图上都找到了 **10 和 14**，并据此拼出了完整的环。[CPU 和 GPU 找到的周期一致](reproduction.md#checking-the-18-periodic-cases)。在前面提到的 17 张难图中，8 张用了这个分支，另外 9 张走的是 `transit` 分支。在[自建的小图](../tests/test_periods.py)上，同一套程序还找到了 **(3, 3)、(3, 9)、(4, 12)、(5, 15)**。我们试遍了小图上的所有方向组合，核对了这四组数。
-
-## 运行 Python 版
-
-当前主分支的[求解器](../fhcp)、[GPU 内核](../fhcp/gpu.py)和[周期搜索内核](../fhcp/period_gpu.py)都用 Python 编写，无需编译 C++。如果你更看重求解速度，可以使用归档的 [C++ 首版源码](https://github.com/ShuraArmor/FHCP-1001/tree/v1.0.0/src)和[编译说明](https://github.com/ShuraArmor/FHCP-1001/blob/v1.0.0/docs/reproduction.md)。
-
-在仓库根目录用 Python 3.12 启动单进程求解。请将示例路径换成存放 [FHCP 图文件](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/)的目录。
+先从 [FHCP 官网](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/)分别下载图和参考答案，解压到两个目录。以下命令只需要 Python 3.12 标准库。只有最后一条需要参考答案。
 
 ~~~powershell
-python -m pip install -r requirements-cuda.txt
-python -m fhcp D:\FHCP --device cuda --out run.jsonl
-python tools/verify_python.py D:\FHCP run.jsonl
+python tools/verify_python.py D:\FHCP results/native.jsonl.xz --fhcp --check-archive
+python tools/verify_python.py D:\FHCP results/frontier-original.jsonl.xz
+python tools/verify_python.py D:\FHCP results/frontier-shuffled.jsonl.xz
+python tools/compare.py D:\FHCP D:\solutions
 ~~~
 
-复现表中的两轮五进程 CUDA 测试时，请为每轮指定新目录。基准脚本收到 `--scramble` 参数后会自动启用规范化。各进程结束后，脚本会核对图集校验值并逐图验环。
+## 运行求解器
+
+**[C++ / CUDA 版](../cpp/README.md)** 的测试环境为 Windows、MinGW-w64 和 CUDA 11.8。
 
 ~~~powershell
-python tools/benchmark.py D:\FHCP --out out/original
-python tools/benchmark.py D:\FHCP --out out/shuffled --scramble 20261214
+.\cpp\build.ps1
+python cpp/run.py D:\FHCP --out out/native.jsonl
 ~~~
 
-只用 CPU 时，安装 `requirements.txt`，在单进程命令 `python -m fhcp` 中用 `--device cpu`。上表中的两轮 Python 全库测试均使用 CUDA。
-
-### 两版的逻辑差在哪
-
-每个顶点选两条边、排除提前闭合的小环、最后在原图验环，这些要求都一样。Python 版由 PySAT 负责布尔搜索，程序检查候选结果，再把不连通的原因交回求解器。旧版在选择边时就跟踪路径端点，多个搜索线程还会交换冲突信息。这会改变搜索顺序和用时。两个版本找到的环可以不同。
-
-[Python 源码](../fhcp) · [运行和复现](reproduction.md) · [English](../README.md)
-
-## 我怎样和 AI 一起解完 1,001 张图
-
-我不是学数学的。说实话，里面不少数学细节我到现在也没太看懂。最初想折腾这个问题，纯粹是因为好奇。**复杂系统里会有涌现，那给一张图定好规则，能不能让一个哈密顿环自己长出来？**
-
-我最初设想，整张图同时演化，每条边上都有一个不断变化的值。等系统稳定下来，恰好有一圈边的值变成 1，其余的变成 0。再给它一点随机扰动，也许就能得到另一个环。我想找到让这个过程发生的规则，也想知道能不能用 GPU 让这些相互作用同时进行。
-
-有个问题一直绕不开。就算每个顶点都恰好选中了两条边，最后也可能得到十几个互不相连的小环。**每个顶点看起来都对，整张图却错了。** 图的另一端刚刚闭合了一个小环，这一端的选择怎么才能受到影响？
-
-我让 Codex 朝这个方向试下去，让不同的局部走法同时存在、相互竞争，再用整张图的连通情况决定哪些走法还能保留。我要求它把图做得越来越不规整，一条路走不通就换一种规则继续试。Codex 提出具体方案、编写程序、运行实验、分析失败。后来，我决定用 FHCP 检验这些想法。**这一次，我希望我们能给全部 1,001 张图各找出一个经得起验证的环。**
-
-每多解出一批图，我就追问 Codex，究竟是哪条规则起了作用，剩下的图又卡在哪里？有些图让我们把注意力从一条边转向了穿过整个区域的一种走法。如果几处选择合在一起把一片区域封成了孤立的小环，程序就记下一条约束，要求下次至少留一条路出去。这样，全局的连通情况就能反过来改变局部选择。
-
-[第 960 号图](../evidence/priority/certificate960.json)最能说明这个想法后来变成了什么。求解器在约化后的图上得到了 21 个小环，每次成功切换都能把三个小环接成一个。搜索访问了 166 个不同状态，找到了下面这条只需十次切换的合并路径。
-
-**21 → 19 → 17 → 15 → 13 → 11 → 9 → 7 → 5 → 3 → 1**
-
-[1,001 张图全部通过验证](../results/all_runs.csv)之后，我又问 Codex，**最初那个关于涌现的想法，到底贡献了多少？** 我们在同一批 17 张难图上做了[配对实验](../evidence/priority/paired_verified.csv)。把连通性反馈、合环和周期分组一起弱化后，限时内解出的图从 17 张降到 0 张。这个结果说明这组机制在当时的条件下很重要。每种机制分别贡献了多少，还需要继续拆开验证。
-
-公开版也依赖显式搜索、冲突学习和针对 FHCP 图结构设计的规则。我还想继续追问，能不能让系统靠自身的演化稳定在一个完整的环上？再像拨动转盘一样，换个方向，就能让它走向另一个解？
-
-## 打乱输入之后还能解出多少？
-
-### 三张超时图是怎么解决的？
-
-**当前 Python 版在一次重排测试中通过了全部 1,001 张图。** 三轮都用种子 `20261214`、相同的分组和每图 90 秒软时限。我们打乱各组题序、顶点编号、边顺序和端点方向，规范化后求解，再把每个环还原到原图上核验。
-
-| Python 测试 | 通过验环 | 超时 | 缺少记录 |
-|:---|---:|---:|---:|
-| **[当前版本](../results/frontier-shuffled.csv)** | **1,001** | **0** | **0** |
-| [修复前，完整重跑](../results/shuffled-2.csv) | 998 | 3 | 0 |
-| [修复前，进程中断](../results/shuffled-1.csv) | 945 | 3 | 53 |
-
-本次重排多解出了 3 张图。原序用时中位数从[旧版的 167.272 毫秒](../results/auto-periods.csv)升至本轮的 290.034 毫秒。
-
-这三张图各有一个包含 829 个顶点的子图，连接方式各不相同。旧版在求解这些子图时卡住了。以前程序只在整图上尝试寻找一种顶点顺序，让已处理部分和剩余部分之间只需跟踪少量顶点。现在，[求解器](../fhcp/solver.py)也会在拆出的子图上尝试这一步。找到合适的顺序后，程序就能沿着子图逐步推进，保留边界上可能的连接方式。局部环要通过验证，拼回原图后还要再验一次。
-
-下表单位为秒，旧版两列记录了搜索超时前花费的时间。
-
-| 图号 | [Python 原序](../results/frontier-original.csv) | [旧版超时 1](../results/shuffled-1.csv) | [旧版超时 2](../results/shuffled-2.csv) | [Python 重排修复后](../results/frontier-shuffled.csv) | [C++ 修订版重排](../evidence/isomorphism/fresh/report.csv) |
-|---:|---:|---:|---:|---:|---:|
-| 662 | 0.814 | 90.051 | 90.147 | **0.671** | 0.165 |
-| 835 | 0.662 | 90.058 | 90.115 | **0.724** | 0.062 |
-| 978 | 0.933 | 90.068 | 90.189 | **0.893** | 0.113 |
-
-我们还单独对这三张图做了额外测试，用三个新种子打乱输入，[跳过规范化直接求解](reproduction.md#three-graphs-without-canonicalization)。九个环都通过了原图验证。
-
-更早的 [18 张图专项测试](reproduction.md#checking-the-18-periodic-cases)也遇到过超时，当时卡在 **761 号**，用时 90.037 秒。调整 SAT 调度后，这张图在专项复测中用时 5.617 秒，在修复前的全库重排复跑中用时 5.892 秒。那 18 张图和[更早的 17 张难图](../results/python-scrambled17.csv)都没有覆盖 662、835 和 978 号。
-
-第一次全库重排时，一个进程在 PySAT 调用 MiniSat 时异常退出。缺少的 53 条记录包含了当时正在处理的图。三轮各自独立统计。[复现命令和已保存的日志](reproduction.md#five-process-replay)
-
-### 历史 C++ 实验
-
-下列压力测试保存了计时和验证报告。其中，首版原序和首版重排两份 `.xz` 存档保留了全套路径，可逐图独立验环。
-
-**同一套曾经只通过 997 张的重排输入，C++ 修订版一次全库运行通过了 1,001 张。** 启用 `--canonical` 后，原序和两轮不同种子的重排分别独立求解，全部通过。按图号对齐后，三轮送入求解器的图逐一比对，1,001 组哈希全部相同。不开启规范化的默认版本也在[同一套重排输入](../evidence/isomorphism/native/report.csv)上首次尝试全部通过，合计 84.75 秒，最慢 2.588 秒。
-
-| C++ 修订版，包含规范化及编号还原 | 15 秒内通过验证 | 最慢单图 | 求解用时之和 |
-|:---|---:|---:|---:|
-| [原序](../evidence/isomorphism/original/report.csv) | 1,001 / 1,001 | 2.507 秒 | 128.42 秒 |
-| [曾失败的重排](../evidence/isomorphism/history/report.csv) | 1,001 / 1,001 | 3.039 秒 | 117.08 秒 |
-| [新种子 20261214](../evidence/isomorphism/fresh/report.csv) | 1,001 / 1,001 | 7.002 秒 | 121.87 秒 |
-
-四张旧失败图的搜索曾受 1.35 秒的内部截止时间限制。C++ 修订版允许它继续用完这一轮的预算，重试时也换一种搜索顺序。针对分区失败的四边形网络，我们增加了全局连通检查。另选这四张图和开发中超时的 948 号图，各重排十次，[50 次都首次通过](../evidence/isomorphism/relabel.csv)。[复现步骤与测试范围](isomorphism.md)。
-
-### 首版 v1.0.0 的历史记录
-
-| 同一台机器 | 15 秒内通过验证 | 最慢单图 | 求解用时之和 |
-|:---|---:|---:|---:|
-| [首版原序](../results/complete1.xz) | **1,001 / 1,001** | 3.467 秒 | **94.55 秒** |
-| [首版重排顶点及边](../results/complete_perm.xz) | **1,001 / 1,001** | 5.404 秒 | 107.12 秒 |
-| [从 GitHub 重新下载编译，原序](../evidence/audit/original.csv) | **1,001 / 1,001** | 8.542 秒 | 108.78 秒 |
-| [重新编译，首版重排](../evidence/audit/permuted.csv) | **1,001 / 1,001** | 7.581 秒 | 115.67 秒 |
-| [新种子，打乱整套题序、顶点、边及端点顺序](../evidence/audit/scrambled.csv) | **997 / 1,001** | 15.049 秒 | 246.75 秒 |
-
-前四轮重复使用两套输入。第五轮每一张图的位置都变了，974、668、971、710 号在三次尝试后仍未返回环。这四张图保留各自的新编号和边列表，[单独复测](../evidence/audit/replay.csv)全部通过，未计入第五轮。时间包括预处理、设备计算和传输、搜索、重试和路径还原，也保留了失败尝试的开销。一次性初始化、文件读写和独立验环另计。测试机器为 i7-8750H 和 GTX 1060 6 GB。
-
-## 求解器怎样找到环？
-
-程序从图里找出有多种局部走法的区域。一处选择会限制相邻区域还能怎样连接。若当前选择只形成多个小环，程序就能排除一批同样无法连通的组合。
-
-[主程序](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/src/complete.cpp)读取图的顶点数、边数和边端点。[审计脚本](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/tools/blind_run.py)单独编译求解源码，运行目录启动时只有新程序、三份 CUDA 源文件和图数据。审查源码时没有发现按题号查答案、读取已存路径或硬编码完整路径的逻辑。C++ 首版确实经过针对 FHCP 的开发，例如六种局部走法以及周期 10 和 14。这些结构规则、显式搜索和冲突学习都参与了求解。随机重排会保留原有的图结构，无法检验对全新图族的泛化能力。
-
-## 17 张难图上的 C++ 消融实验
-
-这组实验另外打乱了一次输入。同一张图在各组使用相同的顶点编号和边顺序，耗时单独统计。
-
-| 同一批重排输入 | 解出 | 每图目标时限 | 每次尝试耗时中位数 |
-|:---|---:|---:|---:|
-| **[完整策略](../evidence/priority/paired_verified.csv)** | **17 / 17** | 5 秒 | **0.852 秒** |
-| [弱化策略](../evidence/priority/plan.md) | 0 / 17 | 5 秒 | 4.992 秒 |
-| [HCup，五种配置](../evidence/priority/portfolio.csv) | 0 / 17 | 每个进程 10 秒 | 10.020 秒 |
-| [LKH 2.0.12，三个种子](../evidence/priority/lkh_run.csv) | 0 / 17 | 每个进程 5 秒 | 5.016 秒 |
-
-中位数包含超时。前两行使用同一个实验程序，完整策略总计 18.25 秒。HCup 和 LKH 分别并发运行各自的配置，计入了启动和解析时间，中位数分别按 85 次和 51 次尝试计算。所有外部配置都通过了三张控制图。该结果仅适用于[这里测试的配置与预算](method.md#what-the-comparisons-establish)。
-
-在全部 62 张配对测试图上，完整策略解出 62 张，弱化策略解出 37 张。弱化版本同时改动了全局连通反馈、合环和周期分组，实验衡量的是这组机制的共同作用。这 17 张图中，9 张共享一种区域结构，7 张共享另一种，另有 960 号一种。
-
-## 历史 C++ 版的 GPU 实验
-
-后续实验把周期方向选择改成并行传播。在第 960 号图上，24 轮整图中位数由 64.89 毫秒降至 22.26 毫秒，五线程 CPU 实现同一规则为 23.12 毫秒。这组实验独立于前述全库成绩。
-
-## 验证已保存的环
-
-从 [FHCP 官方网站](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) 获取图文件后，在仓库根目录执行以下命令即可用 Python 标准库分别核验当前 Python 存档和 C++ 历史实验存档，无需显卡。请将路径换成实际图目录。
+**[Python 版](reproduction.md)** 可以直接用 CPU 运行。
 
 ~~~powershell
-python tools/verify_python.py D:\FHCP results/frontier-original.jsonl.xz --fhcp --check-archive
-python tools/verify_python.py D:\FHCP results/frontier-shuffled.jsonl.xz --fhcp --check-archive
-python tools/verify.py D:\FHCP
+python -m pip install -r requirements.txt
+python -m fhcp D:\FHCP --device cpu --out run.jsonl
 ~~~
 
-前两条命令核对图集顺序、仓库中的 Python 结果文件的校验值和指定日志里的每个环。验证程序从记录中读取时间。要测本机耗时，请运行上面的求解命令。
+用 GPU 时，改装 `requirements-cuda.txt` 并指定 `--device cuda`。复现表中的 Python 测速请使用[五进程测试脚本](reproduction.md#five-process-replay)。
 
-求解器超时只表示它在时限内没有找到环，不能据此判定无解。
+两个版本都在 FHCP 上开发和调试。C++ 版的周期分支使用固定的 10 和 14，Python 版会[从图中自动发现周期](reproduction.md#automatic-period-discovery)。
 
-[英文主页](../README.md) · [算法原理](method.md) · [完整复现步骤](reproduction.md) · [GPU 实验](../experiments/gpu/README.md)
+## 缘起
 
-本次公开暂未指定开源许可证。
+我最初只想知道，能不能让图里不同位置的局部选择相互影响，最后自己形成一个大环。我和 Codex 一起试了很多种规则。现在的程序会同时保留穿过一个区域的几种走法，检查它们拼起来是否连通，再调整那些让小环彼此孤立的选择。它也会用到显式搜索和回溯。
 
-当前分支保留 Python 实现、实验数据和原始校验清单。C++ 和 CUDA 源文件已独立归档。默认验证会还原六份原始日志并校验 SHA-256，核对测试输入和环。若另有归档目录，可在命令后加 `--archive D:\native-archive` 额外核对清单中的 33 份历史源码及构建文件，详见[复现说明](reproduction.md)。如需导出逐点路径，请用 `python tools/tours.py D:\FHCP out/restored`，将图目录换成实际路径，并指定空的输出目录。
+[算法说明](method.md) · [测试](../tests) · [早期实验](../archive)

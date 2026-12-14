@@ -1,0 +1,8 @@
+{
+  "device": "cuda",
+  "workers": 1,
+  "native_process_wall_seconds": 97.410,
+  "source": "cpp/src",
+  "omp_wait_policy": "PASSIVE",
+  "input": "original"
+}

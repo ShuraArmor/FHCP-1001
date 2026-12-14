@@ -43,9 +43,9 @@ The **worker wall time** in `run.json` runs from launching workers through waiti
 |---|---:|---:|---|
 | [Current original order](../results/frontier-original.json) | 1,001 / 0 / 0 | 314.77 s | [JSONL](../results/frontier-original.jsonl.xz) |
 | [Current shuffled and canonicalized](../results/frontier-shuffled.json) | 1,001 / 0 / 0 | 301.69 s | [JSONL](../results/frontier-shuffled.jsonl.xz) |
-| [Earlier original-order repeat](../results/replay.json) | 1,001 / 0 / 0 | 241.98 s | [JSONL](../results/replay.jsonl.xz) |
-| [Before the fix, interrupted](../results/shuffled-1.json) | 945 / 3 / 53 | 301.92 s | [JSONL](../results/shuffled-1.jsonl.xz) |
-| [Before the fix, full rerun](../results/shuffled-2.json) | 998 / 3 / 0 | 386.14 s | [JSONL](../results/shuffled-2.jsonl.xz) |
+| [Earlier original-order repeat](../archive/results/replay.json) | 1,001 / 0 / 0 | 241.98 s | [JSONL](../archive/results/replay.jsonl.xz) |
+| [Before the fix, interrupted](../archive/results/shuffled-1.json) | 945 / 3 / 53 | 301.92 s | [JSONL](../archive/results/shuffled-1.jsonl.xz) |
+| [Before the fix, full rerun](../archive/results/shuffled-2.json) | 998 / 3 / 0 | 386.14 s | [JSONL](../archive/results/shuffled-2.jsonl.xz) |
 
 ### Rechecking a narrow frontier after splitting
 
@@ -65,7 +65,7 @@ As an additional check, we disabled canonicalization on the three previously tim
 foreach ($seed in 1,2,3) {
     python -m fhcp D:\FHCP --device cuda --seconds 90 --ids 662 835 978 --scramble $seed --out "raw-$seed.jsonl"
     python tools/verify_python.py D:\FHCP "raw-$seed.jsonl" --ids 662 835 978
-    python tools/verify_python.py D:\FHCP "results/frontier-raw-$seed.jsonl.xz" --ids 662 835 978
+    python tools/verify_python.py D:\FHCP "archive/results/frontier-raw-$seed.jsonl.xz" --ids 662 835 978
 }
 ~~~
 
@@ -76,14 +76,14 @@ These are three-graph checks only. The full shuffled benchmark uses canonicaliza
 Both earlier shuffled runs reached the soft deadline on graphs 662, 835 and 978. In the first run, worker 0 exited with Windows status 3221225477 during a PySAT MiniSat call after writing 147 records. Graph 485 was next in the sequence and solved separately. Its isolated result is excluded. The cause of the interruption remains unresolved. Both earlier stress archives retain every emitted record. The verifier's partial-run reporting was added after these workers launched and was applied to their saved logs.
 
 ~~~powershell
-python tools/verify_python.py D:\FHCP results/replay.jsonl.xz --fhcp --check-archive
-python tools/verify_python.py D:\FHCP results/shuffled-1.jsonl.xz --fhcp --allow-incomplete
-python tools/verify_python.py D:\FHCP results/shuffled-2.jsonl.xz --fhcp --allow-incomplete
+python tools/verify_python.py D:\FHCP archive/results/replay.jsonl.xz --fhcp --check-archive
+python tools/verify_python.py D:\FHCP archive/results/shuffled-1.jsonl.xz --fhcp --allow-incomplete
+python tools/verify_python.py D:\FHCP archive/results/shuffled-2.jsonl.xz --fhcp --allow-incomplete
 ~~~
 
 Strict verification requires one valid tour per requested graph. `--allow-incomplete` separately reports missing rows and explicit unknowns with a null cycle. It checks every claimed tour and computes timing statistics for solved graphs only. Duplicate IDs, duplicate records and invalid timing values are rejected in both modes. Use a new filename for `--csv`.
 
-`--fhcp` compares the full ordered graph stream with [the original input digest](../results/input_hash.txt). `--check-archive` compares the bundled Python results to [the checksum list](../results/python.sha256). These checks detect file changes relative to the recorded digests. The verifier reads recorded times and cannot independently establish how long the original process ran.
+`--fhcp` compares the full ordered graph stream with [the original input digest](../results/input_hash.txt). `--check-archive` compares the bundled results to [the checksum list](../results/checksums.sha256). These checks detect file changes relative to the recorded digests. The verifier reads recorded times and cannot independently establish how long the original process ran.
 
 ## Automatic period discovery
 
@@ -99,13 +99,13 @@ The optional `periods` field records each plan's region count, `p_length`, `b_re
 
 ## Recorded Python runs
 
-The current [original-order run](../results/frontier-original.csv), the [previously published automatic-period run](../results/auto-periods.csv) and the [earlier fixed-period run](../results/python.csv) each used five independent processes sharing one GPU. Each process received graph IDs in descending order with the same remainder modulo five. Each graph was submitted once with a 90-second soft deadline. The reported times include preprocessing, JIT work inside the solve, search, transfers and reconstruction. They exclude file I/O, engine construction and final verification. Timing checks occur between operations, so this is a soft limit. Simultaneous runs contend for the same hardware. The sum of these times is not wall time.
+The current [original-order run](../results/frontier-original.csv), the [previously published automatic-period run](../archive/results/auto-periods.csv) and the [earlier fixed-period run](../archive/results/python.csv) each used five independent processes sharing one GPU. Each process received graph IDs in descending order with the same remainder modulo five. Each graph was submitted once with a 90-second soft deadline. The reported times include preprocessing, JIT work inside the solve, search, transfers and reconstruction. They exclude file I/O, engine construction and final verification. Timing checks occur between operations, so this is a soft limit. Simultaneous runs contend for the same hardware. The sum of these times is not wall time.
 
 In the previously published automatic-period run, the 18 networks solved with period discovery had 70 regions (10 graphs), 140 regions (7 graphs) or 210 regions (1 graph). All returned the same pair. An earlier attempt stopped in one worker without a diagnostic. That worker's 201 graphs passed on retry. The archive contains a fresh five-process run from start to finish.
 
 ## Checking the 18 periodic cases
 
-The [current original](../results/frontier-original.csv) and [shuffled](../results/frontier-shuffled.csv) CUDA runs both recorded (10, 14) for the same 18 graphs. The earlier [CPU](../results/auto-cpu18.jsonl.xz) and [shuffled CUDA](../results/auto-shuffled18.jsonl.xz) subset archives agree on the graph IDs and period pairs. Those subset timings predate the change to component solving.
+The [current original](../results/frontier-original.csv) and [shuffled](../results/frontier-shuffled.csv) CUDA runs both recorded (10, 14) for the same 18 graphs. The earlier [CPU](../archive/results/auto-cpu18.jsonl.xz) and [shuffled CUDA](../archive/results/auto-shuffled18.jsonl.xz) subset archives agree on the graph IDs and period pairs. Those subset timings predate the change to component solving.
 
 An earlier SAT schedule timed out on shuffled graph 761 after restoring its periodic component. The remaining component had 829 vertices. The solver now tries a narrow frontier on eligible pieces before SAT. For degree-four components that reach SAT, it gives MiniSat at most five seconds or half the remaining budget, whichever is shorter, then tries CaDiCaL if needed.
 
@@ -120,18 +120,18 @@ python -m fhcp D:\FHCP --device cpu --ids $ids --out cpu.jsonl
 python -m fhcp D:\FHCP --device cuda --ids $ids --scramble 20261214 --canonical --out shuffled.jsonl
 python tools/verify_python.py D:\FHCP cpu.jsonl --ids $ids
 python tools/verify_python.py D:\FHCP shuffled.jsonl --ids $ids
-python tools/verify_python.py D:\FHCP results/auto-cpu18.jsonl.xz --ids $ids
-python tools/verify_python.py D:\FHCP results/auto-shuffled18.jsonl.xz --ids $ids
+python tools/verify_python.py D:\FHCP archive/results/auto-cpu18.jsonl.xz --ids $ids
+python tools/verify_python.py D:\FHCP archive/results/auto-shuffled18.jsonl.xz --ids $ids
 ~~~
 
 ## Historical Python checks
 
-The earlier fixed-period [17-graph check](../results/python-scrambled17.csv) used a new virtual environment, one process and the following commands. The 17 IDs select a test set only. The solver receives only the graph.
+The earlier fixed-period [17-graph check](../archive/results/python-scrambled17.csv) used a new virtual environment, one process and the following commands. The 17 IDs select a test set only. The solver receives only the graph.
 
 ~~~powershell
-$ids = (Import-Csv evidence/StructHCP-table5-17.csv).graph
+$ids = (Import-Csv archive/evidence/StructHCP-table5-17.csv).graph
 python -m fhcp D:\FHCP --device cuda --ids $ids --scramble 20261214 --canonical --out permuted.jsonl
-python tools/verify_python.py D:\FHCP results/python-scrambled17.jsonl.xz --ids $ids
+python tools/verify_python.py D:\FHCP archive/results/python-scrambled17.jsonl.xz --ids $ids
 ~~~
 
 ## Where the rules live
@@ -147,9 +147,3 @@ python tools/verify_python.py D:\FHCP results/python-scrambled17.jsonl.xz --ids 
 | [search](../fhcp/search.py) | Enforce degrees with PySAT and learn connectivity constraints from disconnected covers |
 
 The port preserves the target and structural rules. The older engine ran several cooperating C++ searches with custom branching and propagation. Python calls PySAT for Boolean search and adds connectivity constraints between models. Python also propagates forced predecessors and successors before tracing regional choices. Equal boundary states may keep different witnesses on a GPU. Search order, deadlines, cycles and speed can therefore differ. Bounded tables and search budgets make this a witness finder. Failure does not prove that a graph is non-Hamiltonian.
-
-## Historical C++ release
-
-The [source snapshot](https://github.com/ShuraArmor/FHCP-1001/tree/e121758d0c572e2d153d5a1078ad4543231e99f8) contains the [build and replay instructions](https://github.com/ShuraArmor/FHCP-1001/blob/e121758d0c572e2d153d5a1078ad4543231e99f8/docs/reproduction.md), older stress tests and CUDA prototype. Run `python tools/verify.py D:\FHCP` to verify the six original logs, the reconstructed inputs and the study data using only the standard library.
-
-The current tree contains Python code and evidence. The native sources and build scripts are archived separately. The original [frozen manifest](../evidence/priority/frozen.sha256) is unchanged. To also verify the 33 historical source and build files in that manifest, append `--archive D:\native-archive` to the verification command. The directory must contain the original evidence folder from [622d805](https://github.com/ShuraArmor/FHCP-1001/tree/622d805/evidence). The checker reports whether the sources were checked. The original executable was never distributed. If supplied in the external snapshot it is also checked.

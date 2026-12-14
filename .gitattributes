@@ -3,3 +3,4 @@
 *.gz binary
 
 *.xz binary
+/archive/results/input_hash.txt whitespace=cr-at-eol

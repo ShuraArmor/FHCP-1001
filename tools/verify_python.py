@@ -30,10 +30,10 @@ def check_inputs(graphs):
 
 
 def check_archive():
-    """Detect changes to the published Python logs and their CSV summaries."""
-    for line in (RESULTS / "python.sha256").read_text().splitlines():
+    """Detect changes to the published logs and their CSV summaries."""
+    for line in (RESULTS / "checksums.sha256").read_text().splitlines():
         expected, name = line.split()
-        with (RESULTS / name).open("rb") as stream:
+        with (RESULTS.parent / name).open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
                 raise ValueError(f"Checksum mismatch for {name}")
 
@@ -102,7 +102,7 @@ def main():
         help="Audit an interrupted run and report unknown and missing graphs separately",
     )
     parser.add_argument(
-        "--check-archive", action="store_true", help="Check bundled Python result checksums"
+        "--check-archive", action="store_true", help="Check bundled result checksums"
     )
     args = parser.parse_args()
     if args.ids and len(set(args.ids)) != len(args.ids):
@@ -114,7 +114,7 @@ def main():
         print("FHCP input digest matches.")
     if args.check_archive:
         check_archive()
-        print("Bundled Python archive checksums match.")
+        print("Bundled archive checksums match.")
     names = [f"graph{i}.hcp" for i in args.ids or range(1, 1002)]
     rows = verify(args.graphs, args.logs, set(names), allow_incomplete=args.allow_incomplete)
     if not rows:
