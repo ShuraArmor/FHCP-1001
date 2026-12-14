@@ -59,6 +59,30 @@ class GraphTests(unittest.TestCase):
             forced.extend(origin[e] for e in take if origin[e] >= 0)
         self.assertTrue(g.verify(g.tour(forced)))
 
+    def test_narrow_components_after_relabeling(self):
+        # Two prisms joined by a two-edge cut. Each local tour must include
+        # the virtual return, which is removed before joining the real edges.
+        edges = prism().edges
+        graph = Graph(16, edges + [(u + 8, v + 8) for u, v in edges] + [(0, 8), (1, 9)])
+        labels = list(range(graph.n))
+        random.Random(42).shuffle(labels)
+        shuffled = Graph(graph.n, [(labels[v], labels[u]) for u, v in reversed(graph.edges)])
+        for device in ("cpu", "auto"):
+            engine = Solver(device)
+            for g in (graph, shuffled, shuffled.canonical()[0]):
+                with self.subTest(device=engine.device, first=g.edges[0]):
+                    required, pieces = decompose(g)
+                    self.assertEqual(len(pieces), 2)
+                    with patch.object(
+                        engine, "tree", side_effect=AssertionError("skipped frontier")
+                    ):
+                        for piece, origin in pieces:
+                            self.assertIn(-1, origin)
+                            chosen = engine.piece(Field(piece), perf_counter() + 30)
+                            self.assertTrue(piece.tour(chosen))
+                            required.extend(origin[e] for e in chosen if origin[e] >= 0)
+                    self.assertTrue(g.verify(g.tour(required)))
+
     def test_boolean_search_and_nonhamiltonian(self):
         engine = Solver("cpu")
         g = prism()
@@ -87,6 +111,8 @@ class GraphTests(unittest.TestCase):
             return search(f, deadline, backend)
 
         with (
+            # An invalid frontier candidate must also fall through to search.
+            patch.object(engine, "linear", return_value=[0]),
             patch.object(engine, "tree", return_value=None),
             patch("fhcp.solver.search", side_effect=stalled_first) as attempts,
         ):

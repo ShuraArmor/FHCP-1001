@@ -1,6 +1,6 @@
 # 我引导 AI 解出了 FHCP 全部 1,001 张图
 
-**用原始图文件跑完整套 FHCP，我们在 1,001 张图上都找到了哈密顿环。** 这个成绩比 2016 年竞赛冠军多解了 16 张。我们把每个环都保存了下来，你可以直接拿原图核对，只需要 Python，无需显卡。[打乱输入再规范化](#两版的全库成绩)后，C++ 修订版通过 1,001 张，Python 版通过 998 张。
+**用原始图文件跑完整套 FHCP，我们在 1,001 张图上都找到了哈密顿环。** 这个成绩比 2016 年竞赛冠军多解了 16 张。我们把每个环都保存了下来，你可以直接拿原图核对，只需要 Python，无需显卡。[打乱输入再规范化](#两版的全库成绩)后，Python 版和 C++ 修订版也都通过了全部 1,001 张。
 
 [English](../README.md) · [验证结果](#验证已保存的环) · [运行求解器](#运行-python-版) · [我和 AI 的研究手记](#我怎样和-ai-一起解完-1001-张图)
 
@@ -8,7 +8,7 @@
 
 | 实现或参赛成绩 | 解出 | 覆盖率 | 10 秒内解出 | 成功用时中位数 |
 |:---|---:|---:|---:|---:|
-| **[FHCP-1001 · 当前 Python + Numba CUDA](../results/auto-periods.csv)** | **1,001** | **100%** | **985** | **167.272 毫秒** |
+| **[FHCP-1001 · 当前 Python + Numba CUDA](../results/frontier-original.csv)** | **1,001** | **100%** | **965** | **290.034 毫秒** |
 | [FHCP-1001 · C++ + CUDA 首版 v1.0.0](../results/all_runs.csv) | 1,001 | 100% | 1,001 | 17.832 毫秒 |
 | [2016 年竞赛冠军 Cohen 与 Coudert](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) | 985 | 98.4% | — | — |
 | [下列三种配置合计，按图去重](https://arxiv.org/pdf/2610.14780#page=6) | 984 | 98.3% | — | — |
@@ -24,21 +24,21 @@
 
 | 版本 | 验证通过 | 10 秒内解出 | 单图中位数 | 最慢单图 | 逐图用时之和 |
 |:---|---:|---:|---:|---:|---:|
-| 当前 Python 版 | 17/17 | 15 张 | 8.235 秒 | 17.839 秒（998 号） | 135.33 秒 |
+| 当前 Python 版 | 17/17 | 4 张 | 12.894 秒 | 38.003 秒（983 号） | 235.30 秒 |
 | C++ 首版 v1.0.0 | 17/17 | 17 张 | 0.822 秒 | 2.526 秒（788 号） | 20.21 秒 |
 
 ## 两版的全库成绩
 
 | 版本与输入 | 通过数 / 1,001 | 超时 | 10 秒内解出 | 成功用时中位数 | 最慢成功用时 | 逐图用时之和 |
 |:---|---:|---:|---:|---:|---:|---:|
-| [Python 原序](../results/auto-periods.csv) | 1,001 | 0 | 985 | 167.272 毫秒 | 41.740 秒 | 885.01 秒 |
+| [Python 原序](../results/frontier-original.csv) | 1,001 | 0 | 965 | 290.034 毫秒 | 38.003 秒 | 1,360.89 秒 |
 | [C++ 首版 v1.0.0 原序](../results/all_runs.csv) | 1,001 | 0 | 1,001 | 17.832 毫秒 | 3.467 秒 | 94.55 秒 |
-| [Python 重排后规范化](../results/shuffled-2.csv) | 998 | 3 | 974 | 290.417 毫秒 | 47.744 秒 | 1,424.03 秒 |
+| [Python 重排后规范化](../results/frontier-shuffled.csv) | 1,001 | 0 | 971 | 353.312 毫秒 | 49.004 秒 | 1,234.95 秒 |
 | [C++ 修订版重排后规范化](../evidence/isomorphism/fresh/report.csv) | 1,001 | 0 | 1,001 | 39.876 毫秒 | 7.002 秒 | 121.87 秒 |
 
-中位数和最慢用时只统计成功解出的图，逐图用时之和包含超时。两轮重排都用了种子 20261214，但打乱方式不同。Python 在五组内分别打乱题序，C++ 对全库一起打乱。[查看超时图的逐图记录](#当前-python-自动周期版)。
+修复后，三张重排超时图都解出来了。原序单图中位数从[旧版的 167.272 毫秒](../results/auto-periods.csv)升至 290.034 毫秒。两轮重排都用了种子 20261214，但打乱方式不同。Python 在五组内分别打乱题序，C++ 对全库一起打乱。[三张超时图是怎么解决的](#当前-python-自动周期版)。
 
-原序测试中，C++ 首版在 997 张图上更快。两版都在 i7-8750H 和 GTX 1060 6 GB 上运行。Python 用 5 个进程共享一张显卡，每图**软时限 90 秒**。C++ 逐图处理，按**每图 15 秒内通过验环**计分。Python 各进程的用时有重叠，逐图相加会超过实际等待时间。[计时细节](reproduction.md#recorded-python-runs)
+原序测试中，C++ 首版在 999 张图上更快。两版都在 i7-8750H 和 GTX 1060 6 GB 上运行。Python 用 5 个进程共享一张显卡，每图**软时限 90 秒**。C++ 逐图处理，按**每图 15 秒内通过验环**计分。Python 各进程的用时有重叠，逐图相加会超过实际等待时间。[计时细节](reproduction.md#recorded-python-runs)
 
 ## 10 和 14 是怎么来的？
 
@@ -64,9 +64,9 @@ python tools/verify_python.py D:\FHCP run.jsonl
 python tools/benchmark.py D:\FHCP --out out/benchmark
 ~~~
 
-[用脚本复跑](../results/replay.csv)同样通过了 1,001 张，单图中位数 197.671 毫秒，最慢 28.240 秒，982 张在 10 秒内完成。五个进程[从启动到全部结束](../results/replay.json)用了 **241.98 秒**，逐图用时相加为 988.10 秒。开头的表格保留了之前公布的自动周期版成绩。
+五个进程从启动到全部结束，原序用了 [314.77 秒](../results/frontier-original.json)，加上 `--scramble 20261214` 打乱输入并规范化后用了 [301.69 秒](../results/frontier-shuffled.json)。[旧版记录](reproduction.md#five-process-replay)仍可核查。
 
-没有 NVIDIA 显卡时，安装 `requirements.txt` 并使用 `--device cpu`。只想核对已保存的 Python 版结果，可以运行 `python tools/verify_python.py D:\FHCP results/auto-periods.jsonl.xz`。
+没有 NVIDIA 显卡时，安装 `requirements.txt` 并使用 `--device cpu`。只想核对已保存的 Python 版结果，可以运行 `python tools/verify_python.py D:\FHCP results/frontier-original.jsonl.xz`。
 
 我们还在干净环境里打乱了题序、顶点编号、边和端点顺序。开启规范化后，早期固定周期的 Python 版通过了全部 [17 张难图](../results/python-scrambled17.csv)。
 
@@ -100,24 +100,31 @@ python tools/benchmark.py D:\FHCP --out out/benchmark
 
 ### 当前 Python 自动周期版
 
-我们打乱了各组的题序、顶点编号、边顺序和端点方向，然后对图做规范化。每个找到的环都还原到原始编号后验环。两轮使用同一个种子 20261214，每图软时限 90 秒。
+我们打乱了各组的题序、顶点编号、边顺序和端点方向，然后对图做规范化。每个找到的环都还原到原始编号后验环。三轮使用同一个种子 20261214，每图软时限 90 秒。
 
 | 测试 | 通过验环 | 返回未知 | 缺少记录 |
 |:---|---:|---:|---:|
-| [第一次，进程中断](../results/shuffled-1.csv) | 945 | 3 | 53 |
-| [相同种子，从头重跑](../results/shuffled-2.csv) | 998 | 3 | 0 |
+| [修复前，进程中断](../results/shuffled-1.csv) | 945 | 3 | 53 |
+| [修复前，完整重跑](../results/shuffled-2.csv) | 998 | 3 | 0 |
+| **[修复后，完整重跑](../results/frontier-shuffled.csv)** | **1,001** | **0** | **0** |
 
-两轮都是同三张图超时。它们在两轮 Python 原序测试里都用不到 1 秒。下表单位为秒，两列“超时”记录的是进程停止搜索时的耗时，三张图当时都没找到环。
+### 最后三张图为什么会超时？
 
-| 图号 | [Python 原序](../results/auto-periods.csv) | [Python 原序复跑](../results/replay.csv) | [Python 重排超时 1](../results/shuffled-1.csv) | [Python 重排超时 2](../results/shuffled-2.csv) | [C++ 修订版重排解出](../evidence/isomorphism/fresh/report.csv) |
+把图拆开看，三次搜索都卡在一个有 829 个顶点的子图上。以前程序只在整图上尝试寻找一种顶点顺序，让已处理部分和剩余部分之间只需跟踪少量顶点。现在，[求解器](../fhcp/solver.py)也会在拆出的子图上尝试这一步。找到合适的顺序后，程序就能沿着子图逐步推进，保留边界上可能的连接方式。局部环要通过验证，拼回原图后还要再验一次。
+
+下表单位为秒，直接取自全库测试。旧版两列是当时未找到环就停止搜索的耗时。修复前后使用相同的种子和 90 秒软时限。
+
+| 图号 | [Python 原序](../results/frontier-original.csv) | [旧版超时 1](../results/shuffled-1.csv) | [旧版超时 2](../results/shuffled-2.csv) | [Python 重排修复后](../results/frontier-shuffled.csv) | [C++ 修订版重排](../evidence/isomorphism/fresh/report.csv) |
 |---:|---:|---:|---:|---:|---:|
-| 662 | 0.527 | 0.555 | 90.051 | 90.147 | 0.165 |
-| 835 | 0.492 | 0.455 | 90.058 | 90.115 | 0.062 |
-| 978 | 0.810 | 0.805 | 90.068 | 90.189 | 0.113 |
+| 662 | 0.814 | 90.051 | 90.147 | **0.671** | 0.165 |
+| 835 | 0.662 | 90.058 | 90.115 | **0.724** | 0.062 |
+| 978 | 0.933 | 90.068 | 90.189 | **0.893** | 0.113 |
 
-更早的 [18 张图专项测试](reproduction.md#checking-the-18-periodic-cases)也遇到过超时，当时卡在 **761 号**，用时 90.037 秒。调整 SAT 调度后，这张图在专项复测中用时 5.617 秒，在全库重排复跑中用时 5.892 秒。那 18 张图和[更早的 17 张难图](../results/python-scrambled17.csv)都没有覆盖 662、835 和 978 号。
+我们还把这三张图分别用三个新种子打乱，[跳过规范化直接求解](reproduction.md#three-graphs-without-canonicalization)。九个环都通过了原图验证。
 
-第一次全库重排时，一个进程在 PySAT 调用 MiniSat 时异常退出。缺少的 53 条记录包含了当时正在处理的图。两轮独立统计，保留各自的结果。[复现命令和已保存的日志](reproduction.md#five-process-replay)
+更早的 [18 张图专项测试](reproduction.md#checking-the-18-periodic-cases)也遇到过超时，当时卡在 **761 号**，用时 90.037 秒。调整 SAT 调度后，这张图在专项复测中用时 5.617 秒，在修复前的全库重排复跑中用时 5.892 秒。那 18 张图和[更早的 17 张难图](../results/python-scrambled17.csv)都没有覆盖 662、835 和 978 号。
+
+第一次全库重排时，一个进程在 PySAT 调用 MiniSat 时异常退出。缺少的 53 条记录包含了当时正在处理的图。三轮各自独立统计。[复现命令和已保存的日志](reproduction.md#five-process-replay)
 
 ### 历史 C++ 实验
 
@@ -175,11 +182,12 @@ python tools/benchmark.py D:\FHCP --out out/benchmark
 从 [FHCP 官方网站](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) 获取图文件后，在仓库根目录执行以下命令即可用 Python 标准库分别核验当前 Python 存档和 C++ 历史实验存档，无需显卡。请将路径换成实际图目录。
 
 ~~~powershell
-python tools/verify_python.py D:\FHCP results/auto-periods.jsonl.xz --fhcp --check-archive
+python tools/verify_python.py D:\FHCP results/frontier-original.jsonl.xz --fhcp --check-archive
+python tools/verify_python.py D:\FHCP results/frontier-shuffled.jsonl.xz --fhcp --check-archive
 python tools/verify.py D:\FHCP
 ~~~
 
-第一条命令核对图集顺序、仓库中的 Python 结果文件的校验值和指定日志里的每个环。验证程序从记录中读取时间。要测本机耗时，请运行上面的求解命令。
+前两条命令核对图集顺序、仓库中的 Python 结果文件的校验值和指定日志里的每个环。验证程序从记录中读取时间。要测本机耗时，请运行上面的求解命令。
 
 程序会在给定时间里找环。超时后，这张图有没有解仍然是个未知数。
 

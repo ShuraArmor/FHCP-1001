@@ -17,7 +17,8 @@ For CPU use `requirements.txt` and `--device cpu`. The CUDA configuration was te
 ~~~powershell
 python -m fhcp D:\FHCP --device cuda --seconds 90 --out run.jsonl
 python tools/verify_python.py D:\FHCP run.jsonl
-python tools/verify_python.py D:\FHCP results/auto-periods.jsonl.xz --fhcp --check-archive --csv verified.csv
+python tools/verify_python.py D:\FHCP results/frontier-original.jsonl.xz --fhcp --check-archive --csv verified.csv
+python tools/verify_python.py D:\FHCP results/frontier-shuffled.jsonl.xz --fhcp --check-archive
 python -m unittest discover -s tests
 ~~~
 
@@ -40,11 +41,39 @@ The **worker wall time** in `run.json` runs from launching workers through waiti
 
 | Run | Verified / unknown / missing | Worker wall time | Logged cycles |
 |---|---:|---:|---|
-| [Original-order repeat](../results/replay.json) | 1,001 / 0 / 0 | 241.98 s | [JSONL](../results/replay.jsonl.xz) |
-| [Shuffled, interrupted](../results/shuffled-1.json) | 945 / 3 / 53 | 301.92 s | [JSONL](../results/shuffled-1.jsonl.xz) |
-| [Shuffled, full rerun](../results/shuffled-2.json) | 998 / 3 / 0 | 386.14 s | [JSONL](../results/shuffled-2.jsonl.xz) |
+| [Current original order](../results/frontier-original.json) | 1,001 / 0 / 0 | 314.77 s | [JSONL](../results/frontier-original.jsonl.xz) |
+| [Current shuffled and canonicalized](../results/frontier-shuffled.json) | 1,001 / 0 / 0 | 301.69 s | [JSONL](../results/frontier-shuffled.jsonl.xz) |
+| [Earlier original-order repeat](../results/replay.json) | 1,001 / 0 / 0 | 241.98 s | [JSONL](../results/replay.jsonl.xz) |
+| [Before the fix, interrupted](../results/shuffled-1.json) | 945 / 3 / 53 | 301.92 s | [JSONL](../results/shuffled-1.jsonl.xz) |
+| [Before the fix, full rerun](../results/shuffled-2.json) | 998 / 3 / 0 | 386.14 s | [JSONL](../results/shuffled-2.jsonl.xz) |
 
-Both shuffled runs reached the soft deadline on graphs 662, 835 and 978. In the first run, worker 0 exited with Windows status 3221225477 during a PySAT MiniSat call after writing 147 records. Graph 485 was next in the sequence and solved separately. Its isolated result is excluded. The cause of the interruption remains unresolved. Both stress archives retain every emitted record. The verifier's partial-run reporting was added after these workers launched and was applied to their saved logs.
+### Rechecking a narrow frontier after splitting
+
+The two current runs use the same worker assignments, graph order and options as the corresponding earlier runs. All five workers in each run exited successfully. For each shuffled input, the CLI reverses canonicalization and the test permutation before storing the tour. The verification commands above check every stored edge on the original graph.
+
+The earlier solver tried a linear ordering on the whole graph. Below a two-edge cut it switched directly to region elimination or Boolean search. On graphs 662, 835 and 978 the expensive step was in a component of 829 vertices. These components have different edges. A narrow linear order exists for each even though the whole graph failed that test.
+
+The [solver](../fhcp/solver.py) now also calls [sequence](../fhcp/plans.py) on cut components with vertices that have no forced edge. This tests the given order, a breadth-first order and its reverse. If the order fits the 14-slot frontier, the existing CPU or CUDA routine tracks at most 1,024 states per step. A virtual vertex has degree two, so a valid local cycle must use both edges of the virtual return. We keep only the real edge IDs when joining the pieces. Invalid or missing local tours fall through to the existing alternatives. Graph IDs, component sizes and archived cycles play no role in this dispatch.
+
+The [regression test](../tests/test_solver.py) builds two prisms joined by a two-edge cut. It exercises the same reconstruction on original, relabeled and canonicalized inputs and checks fallback on an invalid candidate. The benchmark remains a bounded search. Passing this permutation does not guarantee a solve on every ordering or hardware configuration.
+
+### Three graphs without canonicalization
+
+As an additional check, we disabled canonicalization on the three previously timed-out cases. Each seed used a new CUDA process with the same soft limit. All nine cycles passed independent verification. The commands below reproduce the check and validate the archived tours.
+
+~~~powershell
+foreach ($seed in 1,2,3) {
+    python -m fhcp D:\FHCP --device cuda --seconds 90 --ids 662 835 978 --scramble $seed --out "raw-$seed.jsonl"
+    python tools/verify_python.py D:\FHCP "raw-$seed.jsonl" --ids 662 835 978
+    python tools/verify_python.py D:\FHCP "results/frontier-raw-$seed.jsonl.xz" --ids 662 835 978
+}
+~~~
+
+These are three-graph checks only. The full shuffled benchmark uses canonicalization.
+
+### Earlier runs
+
+Both earlier shuffled runs reached the soft deadline on graphs 662, 835 and 978. In the first run, worker 0 exited with Windows status 3221225477 during a PySAT MiniSat call after writing 147 records. Graph 485 was next in the sequence and solved separately. Its isolated result is excluded. The cause of the interruption remains unresolved. Both earlier stress archives retain every emitted record. The verifier's partial-run reporting was added after these workers launched and was applied to their saved logs.
 
 ~~~powershell
 python tools/verify_python.py D:\FHCP results/replay.jsonl.xz --fhcp --check-archive
@@ -70,9 +99,9 @@ The optional `periods` field records each plan's region count, `p_length`, `b_re
 
 ## Recorded Python runs
 
-The [previously published automatic-period run](../results/auto-periods.csv) and the [earlier fixed-period run](../results/python.csv) each used five independent processes sharing one GPU. Each process received graph IDs in descending order with the same remainder modulo five. Each graph was submitted once with a 90-second soft deadline. The reported times include preprocessing, JIT work inside the solve, search, transfers and reconstruction. They exclude file I/O, engine construction and final verification. Timing checks occur between operations, so this is a soft limit. Simultaneous runs contend for the same hardware. The sum of these times is not wall time.
+The current [original-order run](../results/frontier-original.csv), the [previously published automatic-period run](../results/auto-periods.csv) and the [earlier fixed-period run](../results/python.csv) each used five independent processes sharing one GPU. Each process received graph IDs in descending order with the same remainder modulo five. Each graph was submitted once with a 90-second soft deadline. The reported times include preprocessing, JIT work inside the solve, search, transfers and reconstruction. They exclude file I/O, engine construction and final verification. Timing checks occur between operations, so this is a soft limit. Simultaneous runs contend for the same hardware. The sum of these times is not wall time.
 
-In the automatic-period run, the 18 networks solved with period discovery had 70 regions (10 graphs), 140 regions (7 graphs) or 210 regions (1 graph). All returned the same pair. An earlier attempt stopped in one worker without a diagnostic. That worker's 201 graphs passed on retry. The archive contains a fresh five-process run from start to finish.
+In the previously published automatic-period run, the 18 networks solved with period discovery had 70 regions (10 graphs), 140 regions (7 graphs) or 210 regions (1 graph). All returned the same pair. An earlier attempt stopped in one worker without a diagnostic. That worker's 201 graphs passed on retry. The archive contains a fresh five-process run from start to finish.
 
 ## Checking the 18 periodic cases
 

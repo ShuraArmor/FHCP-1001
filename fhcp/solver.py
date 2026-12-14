@@ -24,6 +24,21 @@ class Solver:
                 raise RuntimeError("CUDA requested but not available")
         self.device = "cuda" if self.tables else "cpu"
 
+    def linear(self, g):
+        """Return candidate edge IDs for the caller to check in its own graph."""
+        seq = sequence(g)
+        if seq is None:
+            return
+        steps, ids = seq
+        if self.tables is not None:
+            from .gpu import linear
+
+            flags = linear(steps)
+        else:
+            flags = boundary.linear(steps)
+        if flags is not None:
+            return [e for e, take in zip(ids, flags, strict=True) if take]
+
     def tree(self, f, quick=False):
         for seed in range(1 if quick else 3):
             plan = region_plan(f, seed)
@@ -42,6 +57,11 @@ class Solver:
         if f.graph.tour(f.selected):
             return f.selected
         if 0 in f.used:
+            # A wide graph can split into narrow pieces. Recompute the order
+            # locally, including the forced return through each virtual vertex.
+            take = self.linear(f.graph)
+            if take and f.graph.tour(take):
+                return take
             if take := self.tree(f):
                 return take
             if f.high == 3 and f.graph.n >= 1000:
@@ -105,18 +125,10 @@ class Solver:
         if path := g.tour(f.selected):
             self.branch = "forced"
             return path
-        if seq := sequence(g):
-            steps, ids = seq
-            if self.tables:
-                from .gpu import linear
-
-                flags = linear(steps)
-            else:
-                flags = boundary.linear(steps)
-            if flags is not None:
-                if path := g.tour([e for e, v in zip(ids, flags) if v]):
-                    self.branch = "linear"
-                    return path
+        if take := self.linear(g):
+            if path := g.tour(take):
+                self.branch = "linear"
+                return path
         if len(g.edges) > 2 * g.n:
             trial = f.hub_trial()
             if trial and trial.valid:
