@@ -1,6 +1,8 @@
 # Built with AI · All 1,001 FHCP graphs solved five times in a row
 
-The same C++ / CUDA executable solved **1,001/1,001 graphs in each of five runs** on an i7-8750H and a single GTX 1060. Median wall time per native process was **123.99 seconds**. All [5,005 returned tours](results/repeats.tar.xz) passed independent verification.
+To the best of our knowledge, **FHCP-1001 is the first solver to solve all 1,001 FHCP instances in a single documented run**. It needs only the input graphs. [Comparison with earlier results](#speed-and-coverage)
+
+The same C++ / CUDA executable solved **1,001/1,001 graphs five times in a row** on an i7-8750H and a single GTX 1060. Median wall time per native process was **123.99 seconds**. All [5,005 tours](results/repeats.tar.xz) passed [independent verification](#check-the-results).
 
 Across the 18 C++ and Python logs used for the tour comparison, the solvers found **[5,895 distinct alternatives to the official tours](results/comparison.csv)** on 715 graphs, including 170 on the 17 graphs left unsolved by all three configurations in [StructHCP, Table 5](https://arxiv.org/pdf/2610.14780#page=8).
 
@@ -21,6 +23,8 @@ Each run started a new process from the same build ([e924f23](https://github.com
 Eight additional runs on 15 selected graphs verified **120/120** tours, including graphs 888 and 904, which had previously timed out. [Run data](results/repeats.csv) · [Replay and verification](docs/results.md#repeatability)
 
 ## Speed and coverage
+
+Our search of published papers, preprints and public code repositories through **December 15, 2026** found no earlier report of a solver completing the full set in one run. The [2016 competition winners](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) submitted tours for **985** graphs. In October 2026, [StructHCP, Table 2](https://arxiv.org/pdf/2610.14780#page=6) reported **984** distinct graphs covered by combining its results with previously published per-instance results from exact methods.
 
 | Solver or submission | Solved / 1,001 | Coverage | Within 10 s | Median solve |
 |:--|--:|--:|--:|--:|
