@@ -1,10 +1,8 @@
-# Built with AI · All 1,001 FHCP graphs solved five times in a row
+# I used AI to build a solver for all 1,001 FHCP graphs
 
-To the best of our knowledge, **FHCP-1001 is the first solver to solve all 1,001 FHCP instances in a single documented run**. It needs only the input graphs. [Comparison with earlier results](#speed-and-coverage)
+The [2016 FHCP competition winners](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) solved 985 graphs. Ten years later, FHCP-1001 solved **all 1,001 graphs five times in a row**, with a **median wall time of 123.99 seconds** per run on an i7-8750H and a single GTX 1060.
 
-The same C++ / CUDA executable solved **1,001/1,001 graphs five times in a row** on an i7-8750H and a single GTX 1060. Median wall time per native process was **123.99 seconds**. All [5,005 tours](results/repeats.tar.xz) passed [independent verification](#check-the-results).
-
-Across the 18 C++ and Python logs used for the tour comparison, the solvers found **[5,895 distinct alternatives to the official tours](results/comparison.csv)** on 715 graphs, including 170 on the 17 graphs left unsolved by all three configurations in [StructHCP, Table 5](https://arxiv.org/pdf/2610.14780#page=8).
+All [5,005 tours](results/repeats.tar.xz) passed [independent verification](#check-the-results). Across 18 archived C++ and Python logs, we counted **[5,895 distinct alternatives to the official tours](results/comparison.csv)** on 715 graphs. Of those, 170 came from the 17 graphs that all three configurations in [StructHCP, Table 5](https://arxiv.org/pdf/2610.14780#page=8) left unsolved.
 
 [中文](docs/zh.md) · [Run the solvers](#run-the-solvers) · [Per-graph results](results) · [Check the results](#check-the-results) · [How it works](docs/method.md)
 
@@ -24,7 +22,7 @@ Eight additional runs on 15 selected graphs verified **120/120** tours, includin
 
 ## Speed and coverage
 
-Our search of published papers, preprints and public code repositories through **December 15, 2026** found no earlier report of a solver completing the full set in one run. The [2016 competition winners](https://sites.flinders.edu.au/flinders-hamiltonian-cycle-project/fhcp-challenge-set/) submitted tours for **985** graphs. In October 2026, [StructHCP, Table 2](https://arxiv.org/pdf/2610.14780#page=6) reported **984** distinct graphs covered by combining its results with previously published per-instance results from exact methods.
+**FHCP-1001 is the first solver we found with a documented 1,001/1,001 result in a single run.** We searched published papers, preprints and public code repositories through December 15, 2026.
 
 | Solver or submission | Solved / 1,001 | Coverage | Within 10 s | Median solve |
 |:--|--:|--:|--:|--:|
@@ -37,7 +35,9 @@ Our search of published papers, preprints and public code repositories through *
 | Cut-set CEGAR · all | 937 | 93.6% | 563 | 4.24 s |
 | StructHCP | 826 | 82.5% | 617 | 2.69 s |
 
-The first row shows the range of per-run counts and medians. The next two rows each report one earlier benchmark run. The last three rows use the hardware, budgets and timing protocols reported in [StructHCP, Table 1](https://arxiv.org/pdf/2610.14780#page=6). Medians cover successful solves. A dash indicates an unreported metric.
+The first row shows the range of per-run counts and medians. The next two rows each report one earlier benchmark run. Medians cover successful solves. A dash indicates an unreported metric.
+
+[StructHCP, Tables 1 and 2](https://arxiv.org/pdf/2610.14780#page=6) report two comparisons. The last three configurations above jointly covered 984 graphs. Combining StructHCP with previously published per-instance results from exact methods also yielded 984 graphs. Timings reflect each study’s hardware, limits and measurement protocol.
 
 At benchmark revision [18622fa](https://github.com/ShuraArmor/FHCP-1001/tree/18622fa40a912987156b7257b1c4e40617dd8e35), the C++ process ran for [107.130 s](results/native-auto.json) from launch to exit, including CUDA initialization and output. Individual solves totaled 104.031 s. Five Python workers sharing one GPU completed the [original run](results/python-gh.json) in 370.10 s. [Timing protocol and earlier builds](docs/results.md#timing)
 
